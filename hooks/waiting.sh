@@ -17,7 +17,8 @@
 # session_id), TRELLIS_WAIT_DIR and TRELLIS_WAIT_REMOTE (true in a cloud session, false otherwise). The
 # hook waits for it at most 10 seconds and ignores its exit and its output.
 #
-# Once per wait: the plugin and the copy together run every hook twice. Under a lock, the first run
+# Once per wait: the plugin and the copy together run every hook twice. Under a lock (a file created
+# with noclobber, whatever the mkdir of the system does), the first run
 # writes the time into trellis/notified/<session_id>-<digest of type and message> under the common git
 # directory, and only that run writes the line and announces. A run of the same wait in the same session
 # within 30 seconds is the double run and does nothing; one after that is a new wait. Markers older than
@@ -59,18 +60,21 @@ marker="$notified/${session:-none}-$digest"
 log="$common/trellis/waiting.log"
 mkdir -p "$notified" || exit 0
 # The lock makes reading and writing the time of a marker a single step, so of the two runs of one wait
-# only one goes on. It lives milliseconds: a run waits for it at most 2 seconds, and one older than 5
-# seconds is of a run that died.
+# only one goes on. It is a file that holds its time, created with noclobber: bash itself opens it with
+# O_EXCL. Not a directory made with mkdir, because the mkdir of uutils (the one of Ubuntu 26.04) can
+# exit 0 in both of two processes that create the same directory at once. It lives milliseconds: a run
+# waits for it at most 2 seconds, and one older than 5 seconds is of a run that died. A run of 0.9.0
+# left it as a directory with its time in .lock/at.
 lock="$notified/.lock"
-at="$(cat "$lock/at" 2>/dev/null)"
+at="$(cat "$lock" 2>/dev/null || cat "$lock/at" 2>/dev/null)"
 [ -n "$at" ] && [ $(($(date +%s) - at)) -gt 5 ] && rm -rf "$lock"
 lock_until=$((SECONDS + 2))
-until mkdir "$lock" 2>/dev/null; do
+now="$(date +%s)"
+until (set -C && printf '%s' "$now" > "$lock") 2>/dev/null; do
   [ "$SECONDS" -le "$lock_until" ] || exit 0
   sleep 0.1
+  now="$(date +%s)"
 done
-now="$(date +%s)"
-printf '%s' "$now" > "$lock/at"
 last="$(cat "$marker" 2>/dev/null)"
 won=1
 if [ -z "$last" ] || [ $((now - last)) -ge 30 ]; then
