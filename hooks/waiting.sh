@@ -64,10 +64,16 @@ mkdir -p "$notified" || exit 0
 # O_EXCL. Not a directory made with mkdir, because the mkdir of uutils (the one of Ubuntu 26.04) can
 # exit 0 in both of two processes that create the same directory at once. It lives milliseconds: a run
 # waits for it at most 2 seconds, and one older than 5 seconds is of a run that died. A run of 0.9.0
-# left it as a directory with its time in .lock/at.
+# left it as a directory with its time in .lock/at. One without a time it can read (a run died between
+# creating it and writing it, or the write failed) is of a dead run once it is older than a minute.
 lock="$notified/.lock"
 at="$(cat "$lock" 2>/dev/null || cat "$lock/at" 2>/dev/null)"
-[ -n "$at" ] && [ $(($(date +%s) - at)) -gt 5 ] && rm -rf "$lock"
+case "$at" in *[!0-9]*) at='' ;; esac
+if [ -n "$at" ]; then
+  [ $(($(date +%s) - at)) -gt 5 ] && rm -rf "$lock"
+elif [ -n "$(find "$lock" -prune -mmin +1 2>/dev/null)" ]; then
+  rm -rf "$lock"
+fi
 lock_until=$((SECONDS + 2))
 now="$(date +%s)"
 until (set -C && printf '%s' "$now" > "$lock") 2>/dev/null; do

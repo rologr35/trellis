@@ -161,11 +161,17 @@ lnotified="$repo/.git/trellis/notified"
 rm -rf "$lnotified/.lock"
 mkdir "$lnotified/.lock" && printf '%s' "$(date +%s)" > "$lnotified/.lock/at"
 payload permission_prompt "$repo" l1 | PATH="$mkstub:$PATH" bash "$HOOK"
-tl_eq 'a lock of 0.9.0 held now: not announced' 0 "$(count "$lcalls")"
+tl_eq 'a lock held now, and a mkdir that does not refuse an existing directory: not announced' 0 "$(count "$lcalls")"
 printf '%s' "$(($(date +%s) - 10))" > "$lnotified/.lock/at"
 payload permission_prompt "$repo" l2 | PATH="$mkstub:$PATH" bash "$HOOK"
 tl_eq 'a lock of 0.9.0 older than 5 seconds is of a dead run: announced' l2 "$(cat "$lcalls" 2>/dev/null)"
 tl_eq '  and it is gone' no "$([ -e "$lnotified/.lock" ] && echo yes || echo no)"
+printf 'abc' > "$lnotified/.lock"
+out="$(payload permission_prompt "$repo" l3 | bash "$HOOK")"; code=$?
+tl_eq 'a lock that holds no number, of now: exit 0, not announced' '|0|1' "$out|$code|$(count "$lcalls")"
+: > "$lnotified/.lock.tmp" && touch -t 202001010000 "$lnotified/.lock.tmp" && mv "$lnotified/.lock.tmp" "$lnotified/.lock"
+payload permission_prompt "$repo" l4 | bash "$HOOK"
+tl_eq 'a lock without its time, older than a minute, is of a dead run: announced' l4 "$(tail -n 1 "$lcalls")"
 i=0
 while [ "$i" -lt 20 ]; do
   i=$((i + 1))
@@ -173,6 +179,6 @@ while [ "$i" -lt 20 ]; do
   ( payload permission_prompt "$repo" "r$i" | PATH="$mkstub:$PATH" bash "$HOOK" ) &
   wait
 done
-tl_eq 'two runs together, 20 times: one command each' '20|0' "$(grep -c '^r' "$lcalls")|$(grep '^r' "$lcalls" | sort | uniq -d | wc -l | tr -d ' ')"
+tl_eq 'two runs together, 20 times, with that mkdir: one command each' '20|0' "$(grep -c '^r' "$lcalls")|$(grep '^r' "$lcalls" | sort | uniq -d | wc -l | tr -d ' ')"
 
 tl_done
