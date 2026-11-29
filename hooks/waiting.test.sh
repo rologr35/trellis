@@ -130,7 +130,7 @@ mkdir "$old" && touch -t 202001010000 "$old"
 payload permission_prompt "$repo" p1 | bash "$HOOK"
 tl_eq 'a marker older than 10 minutes is removed' no "$([ -e "$old" ] && echo yes || echo no)"
 tl_eq 'and the lock with it' no "$([ -e "$repo/.git/trellis/notified/.lock" ] && echo yes || echo no)"
-mkdir "$repo/.git/trellis/notified/.lock" && printf '%s' "$(($(date +%s) - 10))" > "$repo/.git/trellis/notified/.lock/at"
+printf '%s' "$(($(date +%s) - 10))" > "$repo/.git/trellis/notified/.lock"
 payload permission_prompt "$repo" p2 | bash "$HOOK"
 tl_eq 'a lock older than 5 seconds is of a dead run: the wait is announced' 13 "$(calls_n)"
 i=0
@@ -145,5 +145,40 @@ git config -f "$repo/trellis.config" command.notify missing
 out="$(payload permission_prompt "$repo" m1 | bash "$HOOK")"; code=$?
 tl_eq 'a command name without run: no output, exit 0' '|0' "$out|$code"
 tl_eq '  nothing runs' 14 "$(calls_n)"
+
+echo 'waiting: the lock, with a mkdir that does not refuse an existing directory'
+# The mkdir of uutils (Ubuntu 26.04) can exit 0 in both of two processes that create one directory at
+# once; this stub does it every time. With a calls file of its own, the totals above do not move.
+mkstub="$TL_TMP/mkdir-stub"
+mkdir -p "$mkstub"
+printf '#!/bin/sh\nexec /bin/mkdir -p "$@"\n' > "$mkstub/mkdir"
+chmod +x "$mkstub/mkdir"
+lcalls="$TL_TMP/lock.calls"
+printf '#!/bin/sh\nprintf "%%s\\n" "$TRELLIS_WAIT_SESSION" >> "%s"\n' "$lcalls" > "$TL_TMP/lock-notify.sh"
+git config -f "$repo/trellis.config" command.notify lockping
+git config -f "$repo/trellis.config" command.lockping.run "sh $TL_TMP/lock-notify.sh"
+lnotified="$repo/.git/trellis/notified"
+rm -rf "$lnotified/.lock"
+mkdir "$lnotified/.lock" && printf '%s' "$(date +%s)" > "$lnotified/.lock/at"
+payload permission_prompt "$repo" l1 | PATH="$mkstub:$PATH" bash "$HOOK"
+tl_eq 'a lock held now, and a mkdir that does not refuse an existing directory: not announced' 0 "$(count "$lcalls")"
+printf '%s' "$(($(date +%s) - 10))" > "$lnotified/.lock/at"
+payload permission_prompt "$repo" l2 | PATH="$mkstub:$PATH" bash "$HOOK"
+tl_eq 'a lock of 0.9.0 older than 5 seconds is of a dead run: announced' l2 "$(cat "$lcalls" 2>/dev/null)"
+tl_eq '  and it is gone' no "$([ -e "$lnotified/.lock" ] && echo yes || echo no)"
+printf 'abc' > "$lnotified/.lock"
+out="$(payload permission_prompt "$repo" l3 | bash "$HOOK")"; code=$?
+tl_eq 'a lock that holds no number, of now: exit 0, not announced' '|0|1' "$out|$code|$(count "$lcalls")"
+: > "$lnotified/.lock.tmp" && touch -t 202001010000 "$lnotified/.lock.tmp" && mv "$lnotified/.lock.tmp" "$lnotified/.lock"
+payload permission_prompt "$repo" l4 | bash "$HOOK"
+tl_eq 'a lock without its time, older than a minute, is of a dead run: announced' l4 "$(tail -n 1 "$lcalls")"
+i=0
+while [ "$i" -lt 20 ]; do
+  i=$((i + 1))
+  ( payload permission_prompt "$repo" "r$i" | PATH="$mkstub:$PATH" bash "$HOOK" ) &
+  ( payload permission_prompt "$repo" "r$i" | PATH="$mkstub:$PATH" bash "$HOOK" ) &
+  wait
+done
+tl_eq 'two runs together, 20 times, with that mkdir: one command each' '20|0' "$(grep -c '^r' "$lcalls")|$(grep '^r' "$lcalls" | sort | uniq -d | wc -l | tr -d ' ')"
 
 tl_done
