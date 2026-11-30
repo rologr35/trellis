@@ -7,6 +7,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {loadConfig} from '../lib/config.mjs';
 import {MANIFEST_FILE, copiedFiles} from '../lib/copy.mjs';
+import {globToRegExp} from '../lib/glob.mjs';
 import {PR_SECTIONS, localeOf, requiredSections} from '../lib/locale.mjs';
 import {packagePath} from '../lib/packages.mjs';
 
@@ -295,6 +296,57 @@ if (configWas !== null) {
   if (oldConfig.get('project.public') === 'true' && newConfig.get('project.public') !== 'true') {
     add('trellis.config: project.public goes to false', 'nothing judges a private name in what the project publishes', 'keep it, and take the term out of the list when it is not private');
   }
+  // The ratchets the project declares: the limit, the command, the section and its watch, and any
+  // change of a file a watch in force names, which the ratchet cannot read as tightening.
+  const integer = value => (/^-?\d+$/.test(value) ? Number(value) : null);
+  const declared = new Set(newConfig.subsections('ratchet'));
+  const watched = [];
+  for (const name of oldConfig.subsections('ratchet')) {
+    const key = field => `ratchet.${name}.${field}`;
+    const section = `[ratchet "${name}"]`;
+    for (const glob of oldConfig.all(key('watch')).filter(Boolean)) {
+      try {
+        watched.push({name, glob, re: globToRegExp(glob)});
+      } catch {
+        watched.push({name, glob, re: {test: file => file === glob}});
+      }
+    }
+    if (!declared.has(name)) {
+      add(`trellis.config: removes ${section}`, 'the number it measured can grow without a signal', 'keep the section; tighten its limit instead');
+      continue;
+    }
+    for (const [field, verb, worse] of [
+      ['max', 'raises', (was, now) => now > was],
+      ['min', 'lowers', (was, now) => now < was],
+    ]) {
+      // A limit in force that is no integer limits nothing: what replaces it loosens nothing.
+      const was = oldConfig.get(key(field));
+      if (integer(was) === null) continue;
+      const now = newConfig.get(key(field));
+      if (integer(now) === null || worse(integer(was), integer(now))) {
+        add(`trellis.config: ${verb} the ${field} of ${section} from ${was} to ${now || 'none'}`, 'the number it measures can regress up to the new limit', 'bring the number back within the limit');
+      }
+    }
+    if (newConfig.get(key('run')) !== oldConfig.get(key('run'))) {
+      add(`trellis.config: changes the run of ${section}`, 'what is measured, and so what the limit holds, changes', 'keep the command; a new measure is a new section, with its own limit');
+    }
+    const watchNow = new Set(newConfig.all(key('watch')));
+    for (const glob of oldConfig.all(key('watch')).filter(g => g && !watchNow.has(g))) {
+      add(`trellis.config: ${section} stops watching ${glob}`, 'what the measurement reads can change without a signal', 'keep the entry');
+    }
+  }
+  const watcher = file => watched.find(w => w.re.test(file));
+  const touch = (verb, file) => {
+    const w = watcher(file);
+    if (w) {
+      add(`${verb} ${file}, which [ratchet "${w.name}"] watches (${w.glob})`, 'what the measurement reads changes, and the number with it', 'leave the file; a change that tightens is confirmed by the person');
+    }
+  };
+  for (const {file, was} of changed) {
+    if (was !== file && watcher(was)) touch('renames', was);
+    else touch('changes', file);
+  }
+  for (const file of deleted) touch('deletes', file);
   for (const [key, cost] of [
     ['ratchets.suppression', 'what it matched stops being watched by the ratchet'],
     ['ratchets.testFile', 'what it matched stops being watched by the ratchet'],

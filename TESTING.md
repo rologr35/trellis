@@ -28,6 +28,7 @@ The project's test rungs, from the cheapest to the most expensive. `bin/trellis 
 ## Where does a new test go?
 
 - A script of `scripts/`: the `*.test.sh` of its name; one that judges a branch or an issue, the suite of the subcommand.
+- A ratchet the project declares: its measure in `scripts/measure.test.sh`, the judgment of a change to it in `scripts/ratchet.test.sh`.
 - A function of `lib/`: the suite of the script that calls it; the reading of the config has its own.
 - A check of the hygiene: `hygiene/hygiene.test.mjs`. What depends on the language: `hygiene/locale.test.mjs`.
 - The guard of Claude Code: `hooks/guard-git.test.sh`. The hook of a session that waits: `hooks/waiting.test.sh`. A git hook, and which trellis it finds: `hooks/githooks.test.sh`.

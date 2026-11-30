@@ -308,4 +308,94 @@ for name in tracker.search copy.without; do
   from "$name"
 done
 
+printf '\nthe ratchets the project declares\n'
+git config -f trellis.config ratchet.dup.run 'jscpd --silent'
+git config -f trellis.config ratchet.dup.max 120
+git config -f trellis.config ratchet.dup.watch .jscpd.json
+git config -f trellis.config --add ratchet.dup.watch 'tool/measure/**'
+git config -f trellis.config ratchet.mutation.run 'echo 70'
+git config -f trellis.config ratchet.mutation.min 70
+printf '{"minLines": 5}\n' > .jscpd.json
+mkdir -p tool/measure && printf 'x\n' > tool/measure/count.sh
+git add -A
+tl_eq 'a first declaration passes, with the files it watches' '0' "$(judge)"
+git commit -q --no-verify -m 'chore: declared ratchets (#7)'
+loosen() { git add -A; judge; }
+git config -f trellis.config ratchet.dup.max 130
+tl_eq 'a higher max is refused' '1' "$(loosen)"
+tl_has '  naming it' 'trellis.config: raises the max of [ratchet "dup"] from 120 to 130' "$(cat "$OUT")"
+reset
+git config -f trellis.config ratchet.dup.max 110
+tl_eq 'a lower max passes' '0' "$(loosen)"
+reset
+git config -f trellis.config ratchet.dup.max 'many'
+tl_eq 'a max that is no integer is refused' '1' "$(loosen)"
+reset
+git config -f trellis.config --unset ratchet.dup.max
+git config -f trellis.config ratchet.dup.min 0
+tl_eq 'a max changed for a min is refused' '1' "$(loosen)"
+reset
+git config -f trellis.config ratchet.mutation.min 60
+tl_eq 'a lower min is refused' '1' "$(loosen)"
+tl_has '  naming it' 'lowers the min of [ratchet "mutation"] from 70 to 60' "$(cat "$OUT")"
+reset
+git config -f trellis.config ratchet.mutation.min 75
+tl_eq 'a higher min passes' '0' "$(loosen)"
+reset
+git config -f trellis.config ratchet.dup.run 'jscpd --silent --min-lines 50'
+tl_eq 'a changed run is refused' '1' "$(loosen)"
+tl_has '  naming it' 'changes the run of [ratchet "dup"]' "$(cat "$OUT")"
+reset
+git config -f trellis.config --remove-section ratchet.mutation
+tl_eq 'a removed section is refused' '1' "$(loosen)"
+tl_has '  naming it' 'removes [ratchet "mutation"]' "$(cat "$OUT")"
+reset
+git config -f trellis.config --unset ratchet.dup.watch '^tool/'
+tl_eq 'a removed watch entry is refused' '1' "$(loosen)"
+tl_has '  naming it' '[ratchet "dup"] stops watching tool/measure/**' "$(cat "$OUT")"
+reset
+git config -f trellis.config --add ratchet.dup.watch 'src/**'
+tl_eq 'a watch entry more passes' '0' "$(loosen)"
+reset
+printf '{"minLines": 50}\n' > .jscpd.json
+tl_eq 'an edited watched file is refused' '1' "$(loosen)"
+tl_has '  naming it' 'changes .jscpd.json, which [ratchet "dup"] watches' "$(cat "$OUT")"
+reset
+git rm -q .jscpd.json
+tl_eq 'a deleted watched file is refused' '1' "$(loosen)"
+tl_has '  naming it' 'deletes .jscpd.json, which [ratchet "dup"] watches' "$(cat "$OUT")"
+reset
+git mv .jscpd.json jscpd.json
+tl_eq 'a renamed watched file is refused' '1' "$(loosen)"
+reset
+git mv tool/measure/count.sh tool/measure/lines.sh
+tl_eq 'a watched file renamed inside its glob is refused too' '1' "$(loosen)"
+reset
+printf 'y\n' > tool/measure/other.sh
+tl_eq 'a new file under a watched glob is refused' '1' "$(loosen)"
+reset
+printf '{"minLines": 50}\n' > .jscpd.json
+git config -f trellis.config --unset-all ratchet.dup.watch
+tl_eq 'a watch taken out with its file edited is refused' '1' "$(loosen)"
+tl_has '  by the watch in force' 'changes .jscpd.json' "$(cat "$OUT")"
+reset
+git config -f trellis.config ratchet.lines.run 'wc -l < other.txt'
+git config -f trellis.config ratchet.lines.max 10
+git config -f trellis.config ratchet.lines.watch other.txt
+printf 'z\n' > other.txt
+tl_eq 'a new ratchet whose watched file changes with it passes' '0' "$(loosen)"
+reset
+printf '{"minLines": 50}\n' > .jscpd.json
+git config branch.7-work.ratchet-loosened true
+tl_eq 'the escape passes an edited watched file' '0' "$(loosen)"
+git config --unset branch.7-work.ratchet-loosened
+reset
+git config -f trellis.config ratchet.dup.max '12O' && git add -A && git commit -q --no-verify -m 'chore: a typo (#7)'
+printf 'x\n' > unrelated.txt
+tl_eq 'a limit in force that is no integer does not refuse a change that leaves it' '0' "$(loosen)"
+reset
+git config -f trellis.config ratchet.dup.max 120
+tl_eq '  nor the one that repairs it' '0' "$(loosen)"
+reset
+
 tl_done

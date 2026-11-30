@@ -11,6 +11,7 @@
 #   trellis setup [--quiet | --newer]       core.hooksPath and the PATH of a session, a newer version
 #   trellis worktree add <n> <slug> [--resume] | prune
 #   trellis ratchet [--base <ref>] [--allow-loosen]
+#   trellis measure [<name>]                the [ratchet] sections, each against its limit
 #   trellis pr-check --body <file> | --commit <file> | --has-setback --body <file>
 #   trellis issue check --body <file> | check <n> [--print]
 #   trellis issue gates <n>                 the gates the branch touches and the plan does not name
@@ -41,7 +42,7 @@ TRELLIS_ROOT="$(cd "$(dirname "$self")/.." && pwd)"
 export TRELLIS_ROOT
 
 usage() {
-  sed -n '3,27p' "$self" | sed 's/^# \{0,1\}//' >&2
+  sed -n '3,28p' "$self" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
@@ -90,6 +91,7 @@ case "$sub" in
     esac
     ;;
   ratchet) exec bash "$TRELLIS_ROOT/scripts/ratchet.sh" "$@" ;;
+  measure) exec bash "$TRELLIS_ROOT/scripts/measure.sh" "$@" ;;
   pr-check) exec bash "$TRELLIS_ROOT/scripts/pr-check.sh" "$@" ;;
   lesson) exec bash "$TRELLIS_ROOT/scripts/lesson.sh" "$@" ;;
   private-names) exec bash "$TRELLIS_ROOT/scripts/private-names.sh" "$@" ;;

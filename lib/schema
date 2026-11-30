@@ -102,6 +102,14 @@ ratchets.lintConfig|multi|eslint.config.mjs
 ratchets.lintConfig|multi|eslint.config.js
 ratchets.lintConfig|multi|eslint.config.cjs
 
+# A ratchet the project declares, read by `trellis measure` and judged by `trellis ratchet`: run is a
+# command whose last line is an integer, exactly one of max (a ceiling) or min (a floor) is its limit,
+# and watch names the files the measurement reads (globs of lib/glob.mjs).
+ratchet.*.run|single|
+ratchet.*.max|single|
+ratchet.*.min|single|
+ratchet.*.watch|multi|
+
 models.model|single|
 models.effortLevel|single|
 models.autoCompactWindow|single|

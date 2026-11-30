@@ -77,6 +77,30 @@ In `Gates:`, a text in parentheses after a name, or after `none`, is its reason.
 
 The ratchet stops a value more in `tracker.search` or `copy.without`, also one changed for another; it does not watch `git.worktreeAdd`. The version that adds a key is installed before the key is used: the previous one does not know it, so its doctor fails on it and its update writes everything. What stays of the copy (the other skills, the method block, the messages of the hygiene) still names the skill or the agent that was left out. `trellis worktree add` goes on working whatever the key says.
 
+### A ratchet of its own
+
+A number the project measures (duplicated lines, a mutation score) is a ratchet as the ones of `[hygiene]` are, declared in a `[ratchet "<name>"]` section:
+
+```ini
+[ratchet "duplication"]
+	run = npx jscpd --silent --reporters json && node tool/clones.mjs
+	max = 120
+	watch = .jscpd.json
+	watch = tool/clones.mjs
+```
+
+| Key | What it says |
+|---|---|
+| `run` | A shell command, run from the top level with nothing interpolated, whose last line of output is an integer. |
+| `max`, `min` | Exactly one: the ceiling or the floor of that integer. |
+| `watch` | The files the measurement reads (the tool's config, the script that counts), one per line of the key, globs as in a rule's `paths`. |
+
+`trellis measure [<name>]` runs each one, or the one named. It fails on a number past its limit, a command that fails or whose last line is no integer, and a section without `run` or without exactly one integer limit. A number better than its limit passes and prints the `git config` line that tightens it, for the same pull request. `trellis check` runs what `command.check` names, so a project runs the measure by adding it there, as a `[command]` whose `run` is `.trellis/bin/trellis measure`: the bare `trellis` is on the PATH of Claude's Bash tool only, not of a person's terminal or of CI.
+
+The ratchet stops a higher `max`, a lower `min`, a limit that goes or is no integer, a changed `run`, a section removed, an entry of `watch` removed, and any change, deletion or rename of a file a `watch` in force names, also one that tightens: that reading depends on the tool, so the person confirms it. The first declaration of a section passes, and so does its `watch`. The escape is the one of every ratchet.
+
+An absolute count holds better than a percentage: the percentage of duplicated lines rises when code that was not duplicated is deleted, so a cleanup fails it. A file that changes for other reasons (a config with keys the measurement does not read) makes each of those changes a setback: `watch` names only what the measurement reads.
+
 ## Lessons
 
 The body of a pull request of an issue says in one line what it taught: `Lesson: none`, `Lesson: local: <what>` or `Lesson: framework: <what>` (`Lección: ninguna`, `local` or `marco` in es). A lesson of the framework comes to the repository of trellis with `trellis lesson`, which `/trellis-retro` and `/trellis-merge` use:
@@ -120,7 +144,7 @@ Each prose template is a file per locale rather than one file with per-locale st
 | Piece | Where | What it does |
 |---|---|---|
 | Method | `method/<locale>.md` | How Claude works, on every turn. `trellis sync` copies it into the `<!-- trellis:method -->` block of the root `CLAUDE.md`, and the hygiene checks that it matches: a skill loads only when invoked, the method is needed always. |
-| CLI | `bin/trellis` | `config`, `doctor`, `sync`, `hygiene`, `setup`, `update`, `verify`, `worktree add\|prune`, `ratchet`, `pr-check`, `private-names`, `issue check\|gates\|claim\|stop\|create\|follow-up\|close`, `lesson`, `waiting [--follow]`, `check`. |
+| CLI | `bin/trellis` | `config`, `doctor`, `sync`, `hygiene`, `setup`, `update`, `verify`, `worktree add\|prune`, `ratchet`, `measure`, `pr-check`, `private-names`, `issue check\|gates\|claim\|stop\|create\|follow-up\|close`, `lesson`, `waiting [--follow]`, `check`. |
 | Issue plan | `templates/<locale>/issue.md`, `scripts/issue.sh` | The mould of the plan an issue holds, and its check: before publishing (`--body <file>`), at pick-up (`<n>`, with the amendments resolved and the dependencies closed, and the paths that changed since printed), and at creation, with the label of its class (S, M or L). |
 | Claim and stop of an issue | `scripts/issue.sh` | `trellis issue claim <n>` takes an open issue with a plan that passes, that nobody is assigned to and whose branch is not on origin, for the account it asks as. `--resume` takes what that account already has, `--unattended` refuses a plan with a gate or with `Needs`. `trellis issue gates <n>` names the gates the branch touches and the plan does not. `trellis issue stop <n>` leaves the issue stopped: the label `stopped`, and a comment with what is done, what is missing and what it needs. |
 | Follow-up | `scripts/issue.sh` | `trellis issue follow-up` searches the backlog and opens what the work leaves for another issue: at `[autonomy] level` `careful` it only proposes it until a person approves. It is refused when the problem was not seen at the head of the integration branch. |
