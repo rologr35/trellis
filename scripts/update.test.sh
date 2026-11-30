@@ -52,6 +52,7 @@ listed="$(sed 's/^[0-9a-f]*  //' .trellis/MANIFEST)"
 tl_eq 'the manifest lists every file written' "$( (find .trellis -type f; find .claude/skills .claude/agents -type f) | grep -v -e MANIFEST -e trellis-own | LC_ALL=C sort)" "$(printf '%s\n' "$listed" | LC_ALL=C sort)"
 tl_eq 'with its sha256' "$(sha_of .trellis/lib/schema)  .trellis/lib/schema" "$(grep '/lib/schema$' .trellis/MANIFEST)"
 tl_has 'it ends with sync, run from the new copy' '## Working method' "$(cat CLAUDE.md)"
+tl_has 'it reminds the second look at the local lessons' 'update: the local lessons merged since the previous copy get a second look with /trellis-retro local' "$(out)"
 tl_eq 'the copy runs' 'main' "$(.trellis/bin/trellis config get git.releaseBranch)"
 tl_has 'a skill of the project is left as it is' '# Own' "$(cat .claude/skills/trellis-own/SKILL.md)"
 git add -A && git commit -q -m 'chore: the copy (#1)'

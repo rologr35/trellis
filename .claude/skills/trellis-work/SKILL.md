@@ -68,7 +68,7 @@ gh api -X PATCH 'repos/{owner}/{repo}/pulls/<pr>' -F body=@<body file> --jq .htm
 ## 6. Review
 
 1. `/code-review high` on the pull request when the class is M or L or the plan names a gate.
-2. `trellis-plan-check`, with the number of the issue, the branch, and the text of the body and of the plan in its prompt. An S that only touches Markdown skips it.
+2. `trellis-plan-check`, with the number of the issue, the branch, and the text of the body and of the plan in its prompt. An S that only touches Markdown and names no gate skips it.
 
 Each finding is verified against the code, and fixed or rejected with the reason in the body. After a fix, the rungs run again.
 

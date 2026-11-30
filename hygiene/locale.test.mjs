@@ -245,6 +245,60 @@ test('the issue mould of every locale has the sections of its locale, in order, 
   }
 });
 
+/** How each locale says that a gate never raises the class. */
+const NO_RAISE = {en: 'a gate never raises it', es: 'un gate nunca la sube'};
+
+test('the issue mould of every locale defines S, M and L by complexity alone, before its complexity line', () => {
+  for (const locale of LOCALES) {
+    const lines = template(locale, 'issue.md').trimEnd().split('\n');
+    const before = lines.at(-3);
+    assert.equal(lines.at(-2), '', `${locale}/issue.md: a blank line before the complexity line`);
+    assert.match(before, /^\{\{.*\}\}$/, `${locale}/issue.md: the definition is a placeholder the author deletes`);
+    for (const cls of ['S:', 'M:', 'L:']) assert.ok(before.includes(cls), `${locale}/issue.md defines ${cls}`);
+    assert.ok(before.toLowerCase().includes(NO_RAISE[locale]), `${locale}/issue.md says ${NO_RAISE[locale]}`);
+  }
+});
+
+test('the Cycle section says a gate never raises the class, and the S that skips plan-check names no gate', () => {
+  const NO_GATE = {en: 'names no gate', es: 'no nombra gates'};
+  for (const locale of LOCALES) {
+    const lines = methodOf(locale).split('\n');
+    const line = id => lines.find(l => l.endsWith(`<!-- p:${id} -->`));
+    assert.ok(line('plan-in-issue').includes(NO_RAISE[locale]), `${locale}: plan-in-issue says ${NO_RAISE[locale]}`);
+    assert.ok(line('plan-check').includes(NO_GATE[locale]), `${locale}: plan-check says ${NO_GATE[locale]}`);
+  }
+});
+
+test('the Plans section of every method asks to read the guards of a pairing before changing it', () => {
+  for (const locale of LOCALES) {
+    const text = methodOf(locale);
+    const plans = text.slice(text.indexOf({en: '### Plans', es: '### Planes'}[locale]), text.indexOf('<!-- cycle -->'));
+    assert.ok(idsOf(plans).includes('read-guards'), `${locale}: p:read-guards is in the Plans section`);
+  }
+});
+
+test('the plan-reviewer looks for the guards a plan does not name', () => {
+  const agent = readFileSync(path.join(TRELLIS_ROOT, 'agents', 'plan-reviewer.md'), 'utf8');
+  const missing = agent.split('\n').find(l => l.includes('**What is missing**'));
+  assert.match(missing, /guards \(a hook, a git hook, a check the config names\)/);
+});
+
+test('the retro skill judges the local lessons again with the test of its step 3', () => {
+  const skill = readFileSync(path.join(TRELLIS_ROOT, 'skills', 'retro', 'SKILL.md'), 'utf8');
+  const TEST = 'it would happen the same way in another project';
+  assert.ok(skill.includes(TEST), 'step 3 has the test');
+  for (const text of ['/trellis-retro local', '.trellis/VERSION', `\`${LESSON.en.label}: ${LESSON.en.local}:`, `\`${LESSON.es.label}: ${LESSON.es.local}:`, 'gh api']) {
+    assert.ok(skill.includes(text), `retro names ${text}`);
+  }
+  const at = skill.indexOf('`/trellis-retro local [<date>]`');
+  assert.ok(at >= 0 && skill.slice(at).includes('step 3'), 'the pass judges with the test of step 3');
+});
+
+test('the work skill skips plan-check only for an S that names no gate', () => {
+  const skill = readFileSync(path.join(TRELLIS_ROOT, 'skills', 'work', 'SKILL.md'), 'utf8');
+  assert.ok(skill.includes('An S that only touches Markdown and names no gate skips it.'));
+});
+
 test('every locale defines the same issue labels, and as many sections', () => {
   const [first, ...rest] = LOCALES;
   for (const locale of rest) {

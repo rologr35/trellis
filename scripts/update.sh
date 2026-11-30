@@ -14,7 +14,9 @@
 # What the previous copy had and this one does not is removed. Nothing is written, and the files are
 # named, when the previous copy was edited by hand, when a file of the project has the name of a copied
 # one, or when git ignores one; nor when copy.without has a name that is none of the version, which is
-# said with the ones there are. It ends with `trellis sync`, run from the new copy.
+# said with the ones there are. After the line of the version written, one more reminds that the
+# local lessons merged since the previous copy get a second look with /trellis-retro local. It ends
+# with `trellis sync`, run from the new copy.
 
 set -uo pipefail
 
@@ -39,6 +41,7 @@ main() {
       const done = await update(root, config.get("trellis.upstream"), ref, config.all("copy.without"));
       if (done.workflow) console.log(`update: ${done.workflow} calls the new sha`);
       console.log(`update: trellis ${done.version} (${done.sha}), ${done.files} files written, ${done.removed} removed`);
+      console.log("update: the local lessons merged since the previous copy get a second look with /trellis-retro local");
     } catch (error) {
       console.error(`update: ${error.message}`);
       process.exit(1);
