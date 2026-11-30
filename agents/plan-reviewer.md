@@ -11,7 +11,7 @@ You are the reviewer of a plan. You receive the text of the plan and the request
 
 1. **What is cited exists**: every file, function, config key, command, branch or table the plan names exists with that name and in that place.
 2. **What is claimed is true**: every claim about the current behavior ("X calls Y", "there is only one consumer") is verified by reading the code or running a read-only query.
-3. **What is missing**: consumers, tests or configurations the change affects and the plan does not name. One search by the name of each symbol the plan changes.
+3. **What is missing**: consumers, tests, configurations or guards (a hook, a git hook, a check the config names) the change affects and the plan does not name. One search by the name of each symbol the plan changes.
 4. **Duplication**: the plan does not create a second definition of something that already exists.
 5. **Exclusions**: each item of Out of scope, one by one. Open its source (the request, a file, an issue you were given) and copy the line that supports it. Then try to refute it, with two quotes: A, the line of the request that stops being met when the item is left out; B, the step or the file of the plan on the same layer, where the item would be done. A and B, both copied: `inside`. B alone: `consider`. Otherwise: `supported`. A subject in common is not A: the request has to ask for the item.
 6. **Steps**: the other way round, a step no line of the request asks for, nor any step it asks for needs, is `not asked`. Its tests, its documentation and its declarations are needed.

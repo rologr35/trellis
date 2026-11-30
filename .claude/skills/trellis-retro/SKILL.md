@@ -6,31 +6,29 @@ disable-model-invocation: true
 
 # retro
 
-The proposal and any text for the project are written in the project's language (`trellis config get project.locale`); a lesson for the framework is written in English.
+The proposal and any text for the project are in the project's language (`trellis config get project.locale`); a lesson for the framework is in English.
 
 ## 1. Is there a lesson?
 
-A lesson is something the next session would get wrong without it: a repeated mistake, an instruction that was missing or confused, an expensive step that can be avoided. If there is none, the answer is "no change" and nothing more.
+Something the next session would get wrong without it: a repeated mistake, a missing or confused instruction, an expensive step that can be avoided. Without one, the answer is "no change".
 
 ## 2. The cheapest piece that holds it
 
-In this order, and the first one that is enough:
-
-1. Bounded output of a tool (a flag, a filter).
-2. A script.
-3. A skill.
-4. A hook, only with repeated evidence.
-5. Short text in an instruction file, at the end, replacing before adding.
-
-One change per metric at a time, so its effect can be attributed.
+The first one that is enough: 1. bounded output of a tool (a flag, a filter); 2. a script; 3. a skill; 4. a hook, only with repeated evidence; 5. short text in an instruction file, at the end, replacing before adding. One change per metric at a time, so its effect can be attributed.
 
 ## 3. Local or framework
 
 - **Local**: it holds for this project. Destination: the `CLAUDE.md` or the rule closest to the code it speaks about, at the height of the concept.
-- **Framework**: it holds for any project (the method, a guard, the hygiene, a template). It is not written in the project: it would change only here and the others would not receive it.
+- **Framework**: it would happen the same way in another project, said without naming this one (the method, a guard, the hygiene, a template). It is not written in the project: the others would not receive it.
+
+In doubt, local: `/trellis-retro local` looks at it again.
 
 ## 4. Propose
 
-In the chat: the lesson in one sentence, the incident that shows it (what happened, where it is recorded), its classification and the proposed text or change with its exact destination. Claude does not apply it: a person decides.
+In the chat: the lesson in one sentence, the incident that shows it (what happened, where it is recorded), its class and the change with its exact destination. A person decides; Claude does not apply it.
 
 A framework lesson goes through `trellis lesson --title <t> --body-file <file> --search '<concept>'`, whose body has `Kind: defect` or `Kind: rule`, **Incident** and **What must stop happening**. It prints what the search finds, the text and its digest, and publishes nothing. `--approved <digest>` is added when a person has read that text; `--issue <n>` when the search found it. The project receives it with `trellis update`.
+
+## 5. The local lessons, again
+
+`/trellis-retro local [<date>]`, run by a person at each `trellis update` or when they choose. The window starts at `<date>`, or at the last change of `.trellis/VERSION` on the integration branch; with neither, ask for a date. Read with `gh api` (paginated) the pull requests merged into the integration branch since then, and judge each `Lesson: local: <what>` line (es: `Lección: local:`) again with the test of step 3. One that passes takes the framework path of step 4, its pull request as the incident. The answer says how many were read and how many passed, and writes nothing.

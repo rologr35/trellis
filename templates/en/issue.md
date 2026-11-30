@@ -28,4 +28,6 @@ Needs: {{what a run cannot take: a credential, a step of a person; delete the li
 
 - {{Each test or command, with the result that proves the change.}}
 
+{{The class measures complexity alone. S: the change follows a pattern already in the tree. M: a new piece (a command, an endpoint, a screen) through the layers it needs, next to a pattern it follows. L: a new concept of the domain, a change across every consumer of one, or a failure without a known cause. A gate never raises it: what a gate asks (a person's decision, the deeper review, the model, the merge), it asks at any class. Delete this line.}}
+
 Complexity: S

@@ -28,4 +28,6 @@ Necesita: {{lo que una ejecución no puede tomar: una credencial, un paso de una
 
 - {{Cada prueba o comando, con el resultado que demuestra el cambio.}}
 
+{{La clase mide solo la complejidad. S: el cambio sigue un patrón que ya está en el árbol. M: una pieza nueva (un comando, un endpoint, una pantalla) por las capas que necesita, junto a un patrón que sigue. L: un concepto nuevo del dominio, un cambio en todos los consumidores de uno, o un fallo sin causa conocida. Un gate nunca la sube: lo que un gate pide (la decisión de una persona, la revisión más honda, el modelo, la mezcla), lo pide en cualquier clase. Esta línea se borra.}}
+
 Complejidad: S

@@ -110,6 +110,8 @@ The body of a pull request of an issue says in one line what it taught: `Lesson:
 - without `--issue` it opens an issue with the label `lesson`; with it, it adds another case to that one, which `--reopen` opens again when it was closed;
 - it refuses what is private, of the project and of the machine: see Private names below.
 
+A lesson marked local stays local. `/trellis-retro local [<date>]` judges again the local lessons merged since that date, or since the last change of `.trellis/VERSION`, with the one test of the retro (it would happen the same way in another project), and the ones that pass take `trellis lesson`. A person runs it; `trellis update` reminds them, and trellis schedules nothing.
+
 How a lesson is decided: a defect of a guard enters with its case, which a test holds; a rule enters with two incidents, so the first one waits as an issue for another case; a person decides. Before the release, the fix is tried in the project that brought the lesson: `trellis update <sha>` with the sha of the pushed branch. `docs/recipes.md` holds what trellis does not do and a project may, with what each one costs.
 
 ## Packages
