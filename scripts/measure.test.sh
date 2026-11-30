@@ -19,7 +19,7 @@ printf '\nmax\n'
 declare_ dup run 'printf "found 3 clones\n120\n"'
 declare_ dup max 130
 tl_eq 'under its max passes' '0' "$(measure)"
-tl_has 'with the line to tighten it' 'git config -f trellis.config ratchet.dup.max 120' "$(cat "$OUT")"
+tl_has 'with the line to tighten it' "trellis.config' ratchet.dup.max 120" "$(cat "$OUT")"
 tl_lacks 'without the output of the command' 'found 3 clones' "$(cat "$OUT")"
 declare_ dup max 120
 tl_eq 'at its max passes' '0' "$(measure)"
@@ -33,7 +33,7 @@ printf '\nmin\n'
 declare_ mutation run 'echo 75'
 declare_ mutation min 70
 tl_eq 'over its min passes' '0' "$(measure)"
-tl_has 'with the line to tighten it' 'git config -f trellis.config ratchet.mutation.min 75' "$(cat "$OUT")"
+tl_has 'with the line to tighten it' "trellis.config' ratchet.mutation.min 75" "$(cat "$OUT")"
 declare_ mutation min 80
 tl_eq 'under its min fails' '1' "$(measure)"
 tl_has 'naming the number and the limit' 'mutation: 75, under its min 80' "$(cat "$OUT")"
@@ -49,10 +49,27 @@ tl_eq 'a last line that is no integer fails' '1' "$(measure)"
 tl_has 'showing it' '3 clones' "$(cat "$OUT")"
 declare_ dup run 'true'
 tl_eq 'no output fails' '1' "$(measure)"
+declare_ dup run 'echo "12 34"'
+declare_ dup max 999999
+tl_eq 'two numbers on the last line fail' '1' "$(measure)"
+declare_ dup max 10
+declare_ dup run 'echo 99999999999999999999'
+tl_eq 'a number past the shell integers fails' '1' "$(measure)"
+declare_ dup run '  echo " 3 "'
+tl_eq 'spaces around the number pass' '0' "$(measure)"
 declare_ dup run 'test -f trellis.config && echo 3'
 mkdir -p sub && cd sub || exit 1
 tl_eq 'it runs from the top level' '0' "$(measure)"
+tl_has 'and the line to tighten names the config of the top level' "/trellis.config' ratchet.dup.max 3" "$(cat "$OUT")"
+tl_lacks '  not the folder it ran in' "sub/trellis.config" "$(cat "$OUT")"
 cd "$repo" || exit 1
+clear_
+declare_ first run 'cat >/dev/null; echo 1'
+declare_ first max 5
+declare_ second run 'echo 500'
+declare_ second max 100
+tl_eq 'a run that reads stdin does not eat the ratchets after it' '1' "$(measure)"
+tl_has '  the next one runs' 'second: 500, over its max 100' "$(cat "$OUT")"
 clear_
 
 printf '\nthe declaration\n'

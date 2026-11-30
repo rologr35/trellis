@@ -319,10 +319,11 @@ if (configWas !== null) {
       ['max', 'raises', (was, now) => now > was],
       ['min', 'lowers', (was, now) => now < was],
     ]) {
+      // A limit in force that is no integer limits nothing: what replaces it loosens nothing.
       const was = oldConfig.get(key(field));
-      if (!was) continue;
+      if (integer(was) === null) continue;
       const now = newConfig.get(key(field));
-      if (integer(now) === null || integer(was) === null || worse(integer(was), integer(now))) {
+      if (integer(now) === null || worse(integer(was), integer(now))) {
         add(`trellis.config: ${verb} the ${field} of ${section} from ${was} to ${now || 'none'}`, 'the number it measures can regress up to the new limit', 'bring the number back within the limit');
       }
     }

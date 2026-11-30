@@ -390,5 +390,12 @@ git config branch.7-work.ratchet-loosened true
 tl_eq 'the escape passes an edited watched file' '0' "$(loosen)"
 git config --unset branch.7-work.ratchet-loosened
 reset
+git config -f trellis.config ratchet.dup.max '12O' && git add -A && git commit -q --no-verify -m 'chore: a typo (#7)'
+printf 'x\n' > unrelated.txt
+tl_eq 'a limit in force that is no integer does not refuse a change that leaves it' '0' "$(loosen)"
+reset
+git config -f trellis.config ratchet.dup.max 120
+tl_eq '  nor the one that repairs it' '0' "$(loosen)"
+reset
 
 tl_done

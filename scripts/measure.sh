@@ -36,7 +36,9 @@ if [ -z "$names" ]; then
   exit 0
 fi
 
-is_int() { [[ "$1" =~ ^-?[0-9]+$ ]]; }
+# At most 18 digits: a longer one is past the integers of the shell's tests.
+is_int() { [[ "$1" =~ ^-?[0-9]{1,18}$ ]]; }
+config="$(tc_config_file)"
 
 status=0
 fail() { printf 'measure: %s\n' "$1" >&2; status=1; }
@@ -57,14 +59,15 @@ while IFS= read -r name; do
     fail "[ratchet \"$name\"]: the limit $limit is no integer"
     continue
   fi
-  out="$(cd "$top" && bash -c "$run")"
+  # Its stdin is not the list of names the loop reads.
+  out="$(cd "$top" && bash -c "$run" </dev/null)"
   code=$?
   if [ "$code" -ne 0 ]; then
     fail "$name: $run exited $code"
     [ -z "$out" ] || printf '%s\n' "$out" | tail -n 20 | sed 's/^/    /' >&2
     continue
   fi
-  last="$(printf '%s\n' "$out" | tail -n 1 | tr -d '[:space:]')"
+  last="$(printf '%s\n' "$out" | tail -n 1 | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
   if ! is_int "$last"; then
     fail "$name: the last line of $run is no integer: $(printf '%s\n' "$out" | tail -n 1)"
     continue
@@ -79,8 +82,8 @@ while IFS= read -r name; do
     better=$([ "$last" -gt "$limit" ] && echo true)
   fi
   if [ "$better" = true ]; then
-    printf 'measure: %s: %s, better than its %s %s; tighten it in this pull request: git config -f trellis.config ratchet.%s.%s %s\n' \
-      "$name" "$last" "$kind" "$limit" "$name" "$kind" "$last"
+    printf "measure: %s: %s, better than its %s %s; tighten it in this pull request: git config -f '%s' ratchet.%s.%s %s\n" \
+      "$name" "$last" "$kind" "$limit" "$config" "$name" "$kind" "$last"
   else
     printf 'measure: %s: %s, at its %s\n' "$name" "$last" "$kind"
   fi
