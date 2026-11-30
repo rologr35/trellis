@@ -334,6 +334,11 @@ tl_eq 'a variable-looking word in a message is not an invocation' 'allow' "$(ver
 out="$(node -e 'console.log(JSON.stringify({tool_input: {command: process.argv[1]}, cwd: process.argv[2]}))' 'env git push origin main' "$wtb" | bash "$HOOK")"
 tl_has 'the backstop names what it could not judge' 'wrapper' "$out"
 tl_has 'and says names, not pushes to' 'names a protected branch' "$out"
+edit_hint='A command that only writes or edits text does it with the file editing tool of the session, not with a program in the shell.'
+program=$'python3 - <<\'EOF\'\nopen("notes.md", "w").write("git push origin main")\nEOF'
+tl_eq 'a program in a heredoc that names main next to push' 'deny' "$(verdict "$program" "$wtb")"
+out="$(node -e 'console.log(JSON.stringify({tool_input: {command: process.argv[1]}, cwd: process.argv[2]}))' "$program" "$wtb" | bash "$HOOK")"
+tl_has '  and the way of a command that only edits text' "$edit_hint" "$out"
 out="$(node -e 'console.log(JSON.stringify({tool_input: {command: process.argv[1]}, cwd: process.argv[2]}))' "cd $plain && git push origin main" "$wtb" | bash "$HOOK")"
 tl_has 'a candidate denial says whose config judged' 'has no trellis.config' "$out"
 chain=''
@@ -856,6 +861,7 @@ tl_has '  and the way' 'gh pr merge <n>' "$says"
 says="$(api_says 'sh -c "gh api -X DELETE R/git/refs/heads/main"')"
 tl_has 'a wrapper: that it could not be judged' 'could not judge it' "$says"
 tl_has '  and the way' 'one invocation per command' "$says"
+tl_has '  also of a command that only edits text' "$edit_hint" "$says"
 
 printf '\na config that does not parse\n'
 cp trellis.config "$TL_TMP/good.config"
