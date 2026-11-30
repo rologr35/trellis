@@ -1403,11 +1403,12 @@ backstop() {
     done <<< "$protected_union"
   fi
   [ "$ANY_MERGE" = true ] && hit=true
+  local edit_way='A command that only writes or edits text does it with the file editing tool of the session, not with a program in the shell.'
   if [ "$hit" = false ] && api_hidden; then
-    deny "This command holds a gh api that may write in a protected branch, and the guard could not judge it: ${WHY:-a form it does not parse}. What it cannot judge it refuses. Write it plainly, one invocation per command: gh api <endpoint>, with a query of graphql inline. A change of a protected branch is a pull request."
+    deny "This command holds a gh api that may write in a protected branch, and the guard could not judge it: ${WHY:-a form it does not parse}. What it cannot judge it refuses. Write it plainly, one invocation per command: gh api <endpoint>, with a query of graphql inline. A change of a protected branch is a pull request. $edit_way"
   fi
   [ "$hit" = true ] || return 0
-  deny "This command names a protected branch next to push, or holds a gh merge, and the guard could not judge it: ${WHY:-a form it does not parse}. What it cannot judge it refuses. Write it plainly, one invocation per command: git push origin <branch>, gh pr merge <n>."
+  deny "This command names a protected branch next to push, or holds a gh merge, and the guard could not judge it: ${WHY:-a form it does not parse}. What it cannot judge it refuses. Write it plainly, one invocation per command: git push origin <branch>, gh pr merge <n>. $edit_way"
 }
 
 # One tool call can chain several commands; every segment is judged on its own.
