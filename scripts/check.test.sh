@@ -34,4 +34,13 @@ out="$("$TRELLIS" check 2>&1)"
 tl_eq 'a name without run fails' '1' "$?"
 tl_has 'names it' '[command "missing"] has no run' "$out"
 
+git config -f trellis.config --unset-all command.check
+git config -f trellis.config command.reader.run 'cat > /dev/null'
+git config -f trellis.config --add command.check reader
+git config -f trellis.config --add command.check two
+rm -f log
+out="$("$TRELLIS" check 2>&1)"
+tl_eq 'a command that reads stdin does not skip the checks after it' '1' "$?"
+tl_has 'the check after it fails the run' 'check: two failed' "$out"
+
 tl_done
