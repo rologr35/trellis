@@ -10,7 +10,7 @@ The proposal and any text for the project are in the project's language (`trelli
 
 ## 1. Is there a lesson?
 
-Something the next session would get wrong without it: a repeated mistake, a missing or confused instruction, an expensive step that can be avoided. Without one, the answer is "no change".
+Something the next session would get wrong without it: a repeated mistake, a missing or confused instruction, an avoidable expensive step. Without one, the answer is "no change".
 
 ## 2. The cheapest piece that holds it
 
@@ -25,10 +25,10 @@ In doubt, local: `/trellis-retro local` looks at it again.
 
 ## 4. Propose
 
-In the chat: the lesson in one sentence, the incident that shows it (what happened, where it is recorded), its class and the change with its exact destination. A person decides; Claude does not apply it.
+In the chat: the lesson in one sentence, the incident that shows it (what happened, where it is recorded), its class and the change with its exact destination. A person decides, not Claude.
 
-A framework lesson goes through `trellis lesson --title <t> --body-file <file> --search '<concept>'`, whose body has `Kind: defect` or `Kind: rule`, **Incident** and **What must stop happening**. It prints what the search finds, the text and its digest, and publishes nothing. `--approved <digest>` is added when a person has read that text; `--issue <n>` when the search found it. The project receives it with `trellis update`.
+A framework lesson goes through `trellis lesson --title <t> --body-file <file> --search '<concept>'`, whose body has `Kind: defect` or `Kind: rule`, **Incident** and **What must stop happening**. It prints the text and its digest, and publishes nothing. `--approved <digest>` is added when a person has read that text; `--issue <n>` when the search found it. The project receives it with `trellis update`.
 
 ## 5. The local lessons, again
 
-`/trellis-retro local [<date>]`, run by a person at each `trellis update` or when they choose. The window starts at `<date>`, or at the last change of `.trellis/VERSION` on the integration branch; with neither, ask for a date. Read with `gh api` (paginated) the pull requests merged into the integration branch since then, and judge each `Lesson: local: <what>` line (es: `Lección: local:`) again with the test of step 3. One that passes takes the framework path of step 4, its pull request as the incident. The answer says how many were read and how many passed, and writes nothing.
+`/trellis-retro local [<date>]`, run by a person at each `trellis update` or at will. The window starts at `<date>`, or at the change of `.trellis/VERSION` on the integration branch of the copy before the one in force; with neither, ask for a date. Read with `gh api` (paginated, the search `is:pr is:merged base:<branch> merged:>=<date>`) the pull requests merged since then, and judge each `Lesson: local: <what>` line (es: `Lección: local:`) again with the test of step 3. One that passes takes the framework path of step 4, its pull request as the incident. The answer gives how many were read and passed, and writes nothing.
