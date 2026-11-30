@@ -6,7 +6,7 @@
 #   trellis check
 #
 # Each name is a [command "<name>"] whose `run` is a shell command. No interpolation: a command
-# runs exactly as written in the config.
+# runs exactly as written in the config, with its stdin from /dev/null.
 
 set -uo pipefail
 
@@ -29,7 +29,8 @@ while IFS= read -r name; do
     exit 1
   fi
   printf 'check: %s: %s\n' "$name" "$run"
-  if ! (cd "$top" && bash -c "$run"); then
+  # Its stdin is not the list of names the loop reads.
+  if ! (cd "$top" && bash -c "$run" </dev/null); then
     printf 'check: %s failed\n' "$name" >&2
     exit 1
   fi
