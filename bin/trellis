@@ -12,7 +12,7 @@
 #   trellis worktree add <n> <slug> [--resume] | prune
 #   trellis ratchet [--base <ref>] [--allow-loosen]
 #   trellis measure [<name>]                the [ratchet] sections, each against its limit
-#   trellis pr-check --body <file> | --commit <file> | --has-setback --body <file>
+#   trellis pr-check --body <file> [--issue <n>] | --commit <file> [--issue <n>] | --has-setback --body <file>
 #   trellis issue check --body <file> | check <n> [--print]
 #   trellis issue gates <n>                 the gates the branch touches and the plan does not name
 #   trellis issue claim <n> [--unattended] [--resume]

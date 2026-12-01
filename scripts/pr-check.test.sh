@@ -270,6 +270,92 @@ tl_eq 'and any one will do' '0' "$(status_of --body body.md)"
 rm trellis.config
 git switch -q 12-thing
 
+printf '\nthe issue given by number\n'
+git switch -q -c probe/given
+body 'A thing.' "${GOOD[@]}" "${EN[@]}"
+tl_eq 'on any branch, a body that does not close the given issue fails' '1' "$(status_of --body body.md --issue 7)"
+tl_has '  and the closing line is named' 'body: does not close the issue #7; write `Closes #7`' "$(cat out.txt)"
+body 'Closes #7' "${GOOD[@]}" "${EN[@]}"
+tl_eq '  one that closes it passes' '0' "$(status_of --body body.md --issue 7)"
+tl_eq '  in either order' '0' "$(status_of --issue 7 --body body.md)"
+LESSON='' body 'Closes #7' "${GOOD[@]}" "${EN[@]}"
+tl_eq '  and the lesson line is asked' '1' "$(status_of --body body.md --issue 7)"
+tl_has '  which is named' 'missing the line' "$(cat out.txt)"
+body 'Closes #7' "${GOOD[@]}"
+tl_eq '  and the merge sections' '1' "$(status_of --body body.md --issue 7)"
+tl_has '  which are named' 'missing the section **Before merging**' "$(cat out.txt)"
+tl_eq '  and without the number, nothing of that' '0' "$(status_of --body body.md)"
+body 'Closes #7' "${GOOD[@]}" "${EN[@]}"
+tl_eq 'whatever the base' '0' "$(GITHUB_HEAD_REF=develop GITHUB_BASE_REF=main "$TRELLIS" pr-check --body body.md --issue 7 >out.txt 2>&1; echo $?)"
+body 'Closes #8' "${GOOD[@]}" "${EN[@]}"
+tl_eq '  also asked there' '1' "$(GITHUB_HEAD_REF=develop GITHUB_BASE_REF=main "$TRELLIS" pr-check --body body.md --issue 7 >out.txt 2>&1; echo $?)"
+git switch -q 12-thing
+body 'Closes #12' "${GOOD[@]}" "${EN[@]}"
+tl_eq 'the number wins over the one of the branch, in a body' '1' "$(status_of --body body.md --issue 7)"
+commit 'fix(x): y (#7)'
+tl_eq '  and in a commit' '0' "$(status_of --commit msg.txt --issue 7)"
+git switch -q probe/given
+commit 'fix(x): y (#8)'
+tl_eq 'a commit of another issue than the given one fails' '1' "$(status_of --commit msg.txt --issue 7)"
+tl_has '  and both are named' 'commit: cites #8 and the issue given is #7' "$(cat out.txt)"
+commit 'fix(x): y (#7)'
+tl_eq '  one of it passes' '0' "$(status_of --commit msg.txt --issue 7)"
+commit 'fix(x): y'
+tl_eq '  one without a number fails' '1' "$(status_of --commit msg.txt --issue 7)"
+body 'Closes #7' "${GOOD[@]}" '' '**Setback**' '- An ignore; cost: a warning; accepted for the SDK.' "${EN[@]}"
+tl_eq 'with --has-setback it is a usage error' '2' "$(status_of --has-setback --body body.md --issue 7)"
+tl_has '  which says the usage' 'usage: trellis pr-check' "$(cat out.txt)"
+for given in 0 07 -7 '#7' 7a seven ''; do
+  tl_eq "no positive integer: '$given'" '2' "$(status_of --body body.md --issue "$given")"
+done
+# An option without its value ends: the alarm is for a loop that does not.
+ends() { perl -e 'alarm 10; exec @ARGV' "$TRELLIS" pr-check "$@" >out.txt 2>&1; echo $?; }
+tl_eq '--issue without a value is a usage error' '2' "$(ends --body body.md --issue)"
+tl_eq '  and so is --body' '2' "$(ends --body)"
+printf '[tracker]\n\tkind = none\n' > trellis.config
+tl_eq 'without a tracker of issues there is none to give' '2' "$(status_of --body body.md --issue 7)"
+tl_has '  and it says so' 'pr-check: --issue needs tracker.kind = github' "$(cat out.txt)"
+rm trellis.config
+git switch -q 12-thing
+git branch -q -D probe/given
+
+printf '\na section is its whole name, outside code\n'
+SB='- An ignore; cost: a warning; accepted for the SDK.'
+has() { body 'Closes #12' "${GOOD[@]}" "$@" "${EN[@]}"; status_of --has-setback --body body.md; }
+tl_eq 'a Setback only inside a fence is none' '1' "$(has '' '```' '**Setback**' "$SB" '```')"
+tl_eq '  nor inside a comment' '1' "$(has '' '<!--' '**Setback**' "$SB" '-->')"
+tl_eq '  one outside after a quoted one counts' '0' "$(has '' '```' '**Setback**' '```' '' '**Setback**' "$SB")"
+tl_eq 'a Setback with only a fence under it is empty' '1' "$(has '' '**Setback**' '```' "$SB" '```')"
+tl_eq '**Setbacks** is not the section' '1' "$(has '' "**Setbacks**: x")"
+tl_eq '  nor a heading with a digit after the name' '1' "$(has '' '## Setback2' "$SB")"
+tl_eq '  one with a colon is' '0' "$(has '' "**Setback:** x")"
+body 'Closes #12' '## Summarys' 'A thing.' '' '## Verification' 'ok' "${EN[@]}"
+tl_eq '## Summarys is not Summary' '1' "$(status_of --body body.md)"
+tl_has '  which is missing' 'missing the section **Summary**' "$(cat out.txt)"
+body 'Closes #12' '```' '## Summary' 'A thing.' '```' '' '## Verification' 'ok' "${EN[@]}"
+tl_eq 'a required section only inside a fence is none' '1' "$(status_of --body body.md)"
+tl_has '  and is named' 'missing the section **Summary**' "$(cat out.txt)"
+body 'Closes #12' '## Summary' '```' '## Verification' '```' '' '## Verification' 'ok' "${EN[@]}"
+tl_eq 'a fence is the content of a required section' '0' "$(status_of --body body.md)"
+for start in '`pr-check` **now** takes a number.' '`./test.sh` # all green'; do
+  body 'Closes #12' '## Summary' "$start" '' '## Verification' 'ok' "${EN[@]}"
+  tl_eq "a line that starts with code ends no section: $start" '0' "$(status_of --body body.md)"
+  tl_eq '  nor a Setback' '0' "$(has '' '**Setback**' "$start Cost: a warning.")"
+done
+tl_eq '  and starts none' '1' "$(has '' '`ratchet` **Setback** not needed here.')"
+body 'Closes #12' '## Summary' 'Escapes the ` character.' '## Verification' 'Ran `./test.sh`.' "${EN[@]}"
+tl_eq 'a lone backtick hides no heading after it' '0' "$(status_of --body body.md)"
+tl_eq '  nor reaches into a list item' '0' "$(has '' 'A ` character.' '- one' '**Setback**' '- Cost of `x`.')"
+for empty in '- <!-- what regresses -->' '- `x`' '- [ ] `x`' '1. <!-- cost -->' '- [ ]' '- [x] none'; do
+  tl_eq "a Setback with only this says nothing: $empty" '1' "$(has '' '**Setback**' "$empty")"
+done
+printf '[project]\n\tlocale = es\n' > trellis.config
+body 'Closes #12' '**Resumen**' 'Algo.' '' "$(printf '**Verificacio\314\201n**')" 'ok' "${ES[@]}"
+tl_eq 'es: a name in decomposed letters is the section' '0' "$(status_of --body body.md)"
+body 'Closes #12' '**Resumen**' 'Algo.' '' '**Verificaciónes**' 'ok' "${ES[@]}"
+tl_eq 'es: and a longer word is not' '1' "$(status_of --body body.md)"
+rm trellis.config
+
 printf '\ncommits\n'
 commit 'feat(api): add a thing (#12)' '' 'Body.' '# a comment git strips'
 tl_eq 'a good commit passes' '0' "$(status_of --commit msg.txt)"
