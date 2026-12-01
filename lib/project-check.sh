@@ -10,13 +10,24 @@
 # the pull request in CI. Nothing is interpolated. Under CI (the variable CI, other than false and 0) its
 # form is the `ci` of the command, when it has one. Its output goes to stdout. Returns 0 when it passes
 # or none is named, 1 when it fails, said on stderr after <who>.
+#
+#   project_run <name>
+#
+# What runs here for [command "<name>"]: that `ci` under CI, else its `run`, or nothing. `trellis
+# doctor` asks it for command.doctorCheck.
+
+project_run() {
+  local run=''
+  case "${CI:-}" in '' | false | 0) ;; *) run="$(tc_get "command.$1.ci")" ;; esac
+  [ -n "$run" ] || run="$(tc_get "command.$1.run")"
+  printf '%s' "$run"
+}
 
 project_check() {
-  local name run='' file="$3" top branch
+  local name run file="$3" top branch
   name="$(tc_get "command.$1")"
   [ -n "$name" ] || return 0
-  case "${CI:-}" in '' | false | 0) ;; *) run="$(tc_get "command.$name.ci")" ;; esac
-  [ -n "$run" ] || run="$(tc_get "command.$name.run")"
+  run="$(project_run "$name")"
   if [ -z "$run" ]; then
     printf '%s: [command "%s"] has no run\n' "$2" "$name" >&2
     return 1

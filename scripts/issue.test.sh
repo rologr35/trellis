@@ -897,6 +897,27 @@ sed 's/^Gates: none\.$/Gates: none.\
 Needs: none/' "$TL_TMP/good.md" > "$TL_TMP/case.md"
 issue_json 32 "$TL_TMP/case.md"
 tl_eq '--unattended takes a plan with none of both' '0' "$(claim_of 32 --unattended)"
+# layers_of <text>: the issue 32 with that text, alone, in Layers and files.
+layers_of() {
+  LAYERS="$1" awk '/^## /{skip=0} {if (!skip) print} /^## Layers and files$/{printf "\n%s\n\n", ENVIRON["LAYERS"]; skip=1}' "$TL_TMP/good.md" > "$TL_TMP/case.md"
+  issue_json 32 "$TL_TMP/case.md"
+}
+nothing='a run ends in a pull request, and the plan names no file to change'
+for layers in 'Nothing changes in the repository.' 'None: the run measures with `git log` and reports.' 'No file.
+
+New: none'; do
+  layers_of "$layers"
+  tl_eq "--unattended refuses a plan that names no file ($(printf '%s' "$layers" | head -n 1))" '1' "$(claim_of 32 --unattended)"
+  tl_has '  saying why' "cannot take it: $nothing" "$(out)"
+  tl_eq '  and assigns nobody' '' "$(assignees 32)"
+done
+tl_eq 'which a person takes' '0' "$(claim_of 32)"
+# `docs` is a folder of the integration branch that only the tree tells from a key.
+for layers in '- `lib/a.sh`' 'New: `notes/report.md`' '- `docs`' '- New:
+  - `REPORT`'; do
+  layers_of "$layers"
+  tl_eq "--unattended takes a plan that names one ($(printf '%s' "$layers" | tail -n 1))" '0' "$(claim_of 32 --unattended)"
+done
 tl_eq 'no number' '2' "$(claim_of --resume)"
 tl_eq 'a flag it does not know' '2' "$(claim_of 32 --force)"
 tl_eq 'an issue gh cannot read' '1' "$(claim_of 404)"

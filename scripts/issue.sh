@@ -49,7 +49,8 @@
 # another assignee it takes itself off and refuses. --resume takes what its own account already has: the
 # assignment, the branch, and a stopped issue that is its own or nobody's, whose label it takes off.
 # --unattended, for a run without a person, also refuses a plan with Gates other than none or any Needs,
-# and a plan it refuses, for that or for the check, is stopped with the reasons. What is taken is not, nor
+# or whose Layers and files names no path, nothing of the integration branch and no New entry: such a run
+# ends in a pull request. A plan it refuses, for that or for the check, is stopped with the reasons. What is taken is not, nor
 # a plan whose dependency could not be read.
 #
 # The stop is one comment, whose first line is a fixed mark, with the sections Done, Missing and Needs of

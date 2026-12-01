@@ -366,7 +366,22 @@ function attended(plan) {
   const needs = labelled(plan.sections.flatMap(s => s.lines), L.needs)
     .map(group => [group.inline, ...group.lines.map(l => l.text.trim())].filter(Boolean).join(' '))
     .filter(text => !L.none.test(text));
-  return [...(gates.length ? [`${L.gates}: ${gates.join(', ')}`] : []), ...needs.map(text => `${L.needs}: ${text}`)];
+  return [
+    ...(gates.length ? [`${L.gates}: ${gates.join(', ')}`] : []),
+    ...needs.map(text => `${L.needs}: ${text}`),
+    ...(namesAFile(sectionOf(plan, L.sections[2])) ? [] : ['a run ends in a pull request, and the plan names no file to change']),
+  ];
+}
+
+/**
+ * Whether the Layers and files of a plan name something to change: a path, a file or folder of the
+ * integration branch whatever its shape (`Makefile` has no folder and no extension), or a New entry.
+ */
+function namesAFile(lines) {
+  const tree = integrationTree(`refs/remotes/origin/${config.get('git.integrationBranch')}`);
+  if (pathsOf(lines, tree).length) return true;
+  if (lines.some(l => !l.code && [...l.text.matchAll(/`([^`]+)`/g)].some(([, token]) => tree?.entries.has(token.trim())))) return true;
+  return labelled(lines, L.newFiles).some(group => itemsOf(group).some(item => item.includes('`')));
 }
 
 /** Prints each path of a plan that changed on the integration branch since the plan was written. */
