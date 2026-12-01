@@ -60,12 +60,14 @@ export function readBody(body) {
 }
 
 /**
- * The lines of a section, or null when there is none: a heading or a bold label naming it, with its
+ * The lines of a section, or null when there is none: a heading or a bold label with its whole name, with its
  * content after the label or below it, up to the next heading or bold label. Its place is looked for
  * in `lines` and its content is the one of `source`.
  */
 export function sectionLines(lines, name, source = lines) {
-  const heading = new RegExp(`^\\s*(?:#+\\s*|\\*\\*)${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\*\\*)?\\s*:?(?:\\*\\*)?(.*)$`, 'i');
+  const named = name.normalize('NFC').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // No letter or digit right after the name: **Setbacks** is not **Setback**.
+  const heading = new RegExp(`^\\s*(?:#+\\s*|\\*\\*)${named}(?![\\p{L}\\p{N}])(?:\\*\\*)?\\s*:?(?:\\*\\*)?(.*)$`, 'iu');
   const start = lines.findIndex(l => heading.test(l));
   if (start === -1) return null;
   const inline = heading.exec(source[start])?.[1].trim() ?? '';

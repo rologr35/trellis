@@ -1,5 +1,5 @@
 // The judgment of `trellis pr-check` (scripts/pr-check.sh holds the contract).
-//   node pr-check.mjs <body|commit> <file> <has-setback:true|false> <branch|-> <loosened:true|false> <cycle head|-> <message file>
+//   node pr-check.mjs <body|commit> <file> <has-setback:true|false> <branch|-> <loosened:true|false> <cycle head|-> <message file> <issue|->
 // The message file is written when the shape of a commit is judged: the message as git will write it.
 
 import {readFileSync, writeFileSync} from 'node:fs';
@@ -8,8 +8,10 @@ import {LESSON, PR_SECTIONS, localeOf, requiredSections} from '../lib/locale.mjs
 import {styleMisses} from '../lib/style.mjs';
 import {closedIssues, itemsOf, kindOf, lessonsOf, readBody, sectionOf, withoutLessons} from './issue-close.mjs';
 
-const [, , mode, file, hasSetback, branchArg, loosened, cycleArg = '-', messageFile] = process.argv;
+const [, , mode, file, hasSetback, branchArg, loosened, cycleArg, messageFile, issueArg] = process.argv;
 const branch = branchArg === '-' ? '' : branchArg;
+// The issue of --issue, which stands in place of the one the branch names.
+const given = issueArg === '-' ? '' : issueArg;
 const config = loadConfig();
 const tracker = config.get('tracker.kind');
 const SECTIONS = PR_SECTIONS[localeOf(config)];
@@ -37,16 +39,18 @@ if (mode === 'commit') {
   if (!shape) {
     misses.push(`commit: the first line is not \`type(scope): message${withIssue ? ' (#n)' : ''}\``);
   } else if (withIssue) {
-    const own = /^(\d+)-/.exec(branch)?.[1];
-    if (own && shape[1] !== own) misses.push(`commit: cites #${shape[1]} and the branch ${branch} is of #${own}`);
+    const own = given || /^(\d+)-/.exec(branch)?.[1];
+    const said = given ? `the issue given is #${given}` : `the branch ${branch} is of #${own}`;
+    if (own && shape[1] !== own) misses.push(`commit: cites #${shape[1]} and ${said}`);
   }
   style(message, 'commit');
 } else {
-  const lines = text.replace(/\r\n?/g, '\n').split('\n');
   const body = readBody(text);
   const without = withoutLessons(body, localeOf(config));
-  const contentOf = name => sectionOf(lines, name, without(lines));
-  const setback = (contentOf(SECTIONS.setback) ?? []).filter(l => !SECTIONS.none.test(l.replace(/^[-*]\s*/, '')));
+  // A section's place is looked for in the prose, so a heading in code is none. Code is content, except
+  // of the setback: one that only quotes says nothing.
+  const contentOf = (name, source = body.lines) => sectionOf(body.prose, name, without(source));
+  const setback = (contentOf(SECTIONS.setback, body.prose) ?? []).filter(l => !SECTIONS.none.test(l.replace(/^[-*]\s*/, '')));
   if (hasSetback === 'true') process.exit(setback.length > 0 ? 0 : 1);
   for (const name of required) {
     const content = contentOf(name);
@@ -64,12 +68,13 @@ if (mode === 'commit') {
       misses.push(`body: **${name}**: "${item}" does not start with one of the actions: ${actions.join(', ')}`);
     }
   }
-  if (cycleArg !== '-') {
+  if (given || cycleArg !== '-') {
     const closed = closedIssues(body);
     // A branch whose shape does not start with a number does not say which issue is its own.
-    const own = /^(\d+)-/.exec(cycleArg)?.[1];
+    const own = given || /^(\d+)-/.exec(cycleArg)?.[1];
     if (own ? !closed.includes(Number(own)) : closed.length === 0) {
-      misses.push(`body: does not close the issue of ${cycleArg}; write \`Closes #${own ?? '<n>'}\` outside code`);
+      const which = given ? `#${given}` : `of ${cycleArg}`;
+      misses.push(`body: does not close the issue ${which}; write \`Closes #${own ?? '<n>'}\` outside code`);
     }
     const {label, none, local, framework} = LESSON[localeOf(config)];
     const answers = `\`${label}: ${none}\`, \`${label}: ${local}: <what>\` or \`${label}: ${framework}: <what>\``;
@@ -78,7 +83,7 @@ if (mode === 'commit') {
     if (lessons.length > 1) misses.push(`body: ${lessons.length} lesson lines, and it is one`);
     for (const {text} of lessons.filter(l => !l.valid)) misses.push(`body: \`${text}\` is not ${answers}`);
     for (const name of [SECTIONS.beforeMerging, SECTIONS.afterMerging]) {
-      const kind = kindOf(sectionOf(body.prose, name, without(body.lines)), SECTIONS.none);
+      const kind = kindOf(contentOf(name), SECTIONS.none);
       if (kind === 'missing') misses.push(`body: missing the section **${name}**`);
       if (kind === 'prose') misses.push(`body: **${name}** is \`${SECTIONS.noneWord}\` or a list`);
     }
