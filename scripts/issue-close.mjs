@@ -18,8 +18,9 @@ const blank = text => text.replace(/[^\n]/g, ' ');
 
 /**
  * The lines of a body, with LF line ends and composed letters: `lines` as a person reads it, without
- * comments, and `prose` with the code blanked too. Both have the same lines, so a place found in one
- * is the same place of the other.
+ * comments, and `prose` with the code blanked too. `outline` is `prose` where a line that starts with
+ * what was blanked keeps a mark there, so what follows it is not read as a heading: it is where a
+ * section is looked for. All have the same lines, so a place found in one is the same of the others.
  */
 export function readBody(body) {
   const text = (body ?? '').replace(/\r\n?/g, '\n').normalize('NFC');
@@ -50,13 +51,19 @@ export function readBody(body) {
   }).join('\n');
   // Whichever opens first wins: a comment mark in a code span is text, and so is a backtick in a comment.
   const comments = [];
-  const prose = blocks.replace(/(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!`)\1(?!`)|<!--[\s\S]*?-->|<(pre|code)\b[\s\S]*?<\/\2>/gi, (found, ticks, tag, at) => {
+  const prose = blocks.replace(/(?<!`)(`+)(?!`)(?:(?!\n[ \t]*(?:\n|#{1,6}\s|(?:[-*+]|\d+[.)])\s))[\s\S])*?(?<!`)\1(?!`)|<!--[\s\S]*?-->|<(pre|code)\b[\s\S]*?<\/\2>/gi, (found, ticks, tag, at) => {
     if (found.startsWith('<!--')) comments.push([at, at + found.length]);
     return blank(found);
   });
   let read = text;
   for (const [from, to] of comments) read = read.slice(0, from) + blank(read.slice(from, to)) + read.slice(to);
-  return {lines: read.split('\n'), prose: prose.split('\n')};
+  const lines = read.split('\n');
+  const blanked = prose.split('\n');
+  const outline = blanked.map((line, i) => {
+    const at = lines[i].search(/\S/);
+    return at !== -1 && /\s/.test(line[at]) ? `${line.slice(0, at)}\`${line.slice(at + 1)}` : line;
+  });
+  return {lines, prose: blanked, outline};
 }
 
 /**
@@ -81,8 +88,8 @@ export const sectionOf = (lines, name, source) => sectionLines(lines, name, sour
 
 /** The text of each item of a section of a body that is not inside another, without its bullet nor its check box. */
 export function itemsOf(body, name) {
-  const places = sectionLines(body.prose, name) ?? [];
-  const texts = sectionLines(body.prose, name, body.lines) ?? [];
+  const places = sectionLines(body.outline, name, body.prose) ?? [];
+  const texts = sectionLines(body.outline, name, body.lines) ?? [];
   const widthOf = text => text.replace(/\t/g, '    ').length;
   const items = [];
   // Where the text of the last item starts: an item from there on is inside it.
@@ -147,7 +154,7 @@ export function closedIssues(body, repo = '') {
 /** The content of the section of what is left after the merge, '' when nothing is. */
 export function pendingActions(body, locale) {
   const {afterMerging, none} = PR_SECTIONS[locale];
-  const lines = sectionLines(body.prose, afterMerging, withoutLessons(body, locale)(body.lines));
+  const lines = sectionLines(body.outline, afterMerging, withoutLessons(body, locale)(body.lines));
   const kind = kindOf(lines?.map(l => l.trim()).filter(Boolean), none);
   return kind === 'missing' || kind === 'none' ? '' : lines.join('\n').replace(/^\s*\n/, '').trimEnd();
 }

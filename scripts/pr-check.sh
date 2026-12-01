@@ -25,7 +25,8 @@
 # not `none` starts with one of its values, after the bullet, the check box and a backtick. In CI the two branches are GITHUB_HEAD_REF and GITHUB_BASE_REF;
 # locally the head is the checked-out branch and the base is assumed to be the integration branch.
 # With --issue <n> a body is judged as the one of the cycle pull request of #n, whatever the branch and
-# the base: it is how a text is checked from outside its branch. It needs tracker.kind = github.
+# the base: it is how a text is checked from outside its branch. It needs tracker.kind = github. The
+# ratchet's escape stays the one of the checked-out branch.
 # A commit: `type(scope): message (#n)` on the first line when tracker.kind = github, the same
 # without (#n) otherwise; on an issue branch <n>-..., the #n is that issue, and with --issue the #n is the one given,
 # whatever the branch. Merge, revert, fixup!

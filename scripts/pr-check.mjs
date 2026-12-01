@@ -49,8 +49,12 @@ if (mode === 'commit') {
   const without = withoutLessons(body, localeOf(config));
   // A section's place is looked for in the prose, so a heading in code is none. Code is content, except
   // of the setback: one that only quotes says nothing.
-  const contentOf = (name, source = body.lines) => sectionOf(body.prose, name, without(source));
-  const setback = (contentOf(SECTIONS.setback, body.prose) ?? []).filter(l => !SECTIONS.none.test(l.replace(/^[-*]\s*/, '')));
+  const contentOf = (name, source = body.lines) => sectionOf(body.outline, name, without(source));
+  // What a line says without its bullet and check box: a bare one, left by what was blanked, says nothing.
+  const said = line => line.replace(/^(?:[-*+]|\d+[.)])(?:\s+|$)(?:\[[ xX]\](?:\s+|$))?/, '');
+  const setback = (contentOf(SECTIONS.setback, body.prose) ?? [])
+    .map(said)
+    .filter(l => /[\p{L}\p{N}]/u.test(l) && !SECTIONS.none.test(l));
   if (hasSetback === 'true') process.exit(setback.length > 0 ? 0 : 1);
   for (const name of required) {
     const content = contentOf(name);

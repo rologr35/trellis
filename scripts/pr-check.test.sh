@@ -337,6 +337,18 @@ tl_eq 'a required section only inside a fence is none' '1' "$(status_of --body b
 tl_has '  and is named' 'missing the section **Summary**' "$(cat out.txt)"
 body 'Closes #12' '## Summary' '```' '## Verification' '```' '' '## Verification' 'ok' "${EN[@]}"
 tl_eq 'a fence is the content of a required section' '0' "$(status_of --body body.md)"
+for start in '`pr-check` **now** takes a number.' '`./test.sh` # all green'; do
+  body 'Closes #12' '## Summary' "$start" '' '## Verification' 'ok' "${EN[@]}"
+  tl_eq "a line that starts with code ends no section: $start" '0' "$(status_of --body body.md)"
+  tl_eq '  nor a Setback' '0' "$(has '' '**Setback**' "$start Cost: a warning.")"
+done
+tl_eq '  and starts none' '1' "$(has '' '`ratchet` **Setback** not needed here.')"
+body 'Closes #12' '## Summary' 'Escapes the ` character.' '## Verification' 'Ran `./test.sh`.' "${EN[@]}"
+tl_eq 'a lone backtick hides no heading after it' '0' "$(status_of --body body.md)"
+tl_eq '  nor reaches into a list item' '0' "$(has '' 'A ` character.' '- one' '**Setback**' '- Cost of `x`.')"
+for empty in '- <!-- what regresses -->' '- `x`' '- [ ] `x`' '1. <!-- cost -->' '- [ ]' '- [x] none'; do
+  tl_eq "a Setback with only this says nothing: $empty" '1' "$(has '' '**Setback**' "$empty")"
+done
 printf '[project]\n\tlocale = es\n' > trellis.config
 body 'Closes #12' '**Resumen**' 'Algo.' '' "$(printf '**Verificacio\314\201n**')" 'ok' "${ES[@]}"
 tl_eq 'es: a name in decomposed letters is the section' '0' "$(status_of --body body.md)"
