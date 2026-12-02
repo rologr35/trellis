@@ -70,7 +70,11 @@ for cmd in check 'pr-check --body body.md' hygiene ratchet sync; do
   tl_eq "$cmd fails" '3' "$?"
   tl_has "$cmd names the parse error" 'trellis.config does not parse' "$out"
 done
-out="$(bash "$TRELLIS_ROOT/scripts/doctor.sh" 2>&1)"
+# gh is a stub here, as in every suite: the doctor asks it `auth status`.
+mkdir -p "$TL_TMP/doctor-bin"
+printf '#!/bin/sh\nexit 0\n' > "$TL_TMP/doctor-bin/gh"
+chmod +x "$TL_TMP/doctor-bin/gh"
+out="$(PATH="$TL_TMP/doctor-bin:$PATH" bash "$TRELLIS_ROOT/scripts/doctor.sh" 2>&1)"
 tl_has 'doctor reports it' 'trellis.config does not parse' "$out"
 tl_has 'and keeps diagnosing' 'billing' "$out"
 

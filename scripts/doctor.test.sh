@@ -27,8 +27,12 @@ cat > trellis.config <<'CFG'
 	secretScan = scan
 CFG
 stub gitleaks 'gitleaks 8.18.0'
+# gh_stub <exit>: a gh that answers only `auth status`, with that exit.
+gh_stub() { printf '#!/bin/sh\n[ "$1 $2" = "auth status" ] && exit %s\nexit 64\n' "$1" > "$tools/gh"; chmod +x "$tools/gh"; }
+gh_stub 0
 
-doctor() { PATH="$tools" bash "$TRELLIS_ROOT/scripts/doctor.sh" > "$TL_TMP/out.txt" 2>&1; echo $?; }
+# CI of the machine that runs the suite is not the one of the case: DOCTOR_CI is.
+doctor() { CI="${DOCTOR_CI:-}" PATH="$tools" bash "$TRELLIS_ROOT/scripts/doctor.sh" > "$TL_TMP/out.txt" 2>&1; echo $?; }
 out() { cat "$TL_TMP/out.txt"; }
 
 ln -s "$NODE" "$tools/node"
@@ -364,11 +368,89 @@ tl_lacks 'a pr = true rung with no command text is not "no rung with pr = true"'
 tl_has 'and is said to have nothing to look for' 'rung ghost has pr = true but its command has no text to look for' "$(out)"
 git config -f trellis.config --remove-section rung.ghost
 
+printf '\ngh signed in\n'
+doctor > /dev/null
+tl_has 'a gh signed in is ok' 'ok    gh is signed in' "$(out)"
+gh_stub 1
+tl_eq 'a gh signed out fails' '1' "$(doctor)"
+tl_has '  saying what to run' 'FAIL  gh auth status fails (a signed-out account, an expired token or no network): run gh auth status, and gh auth login' "$(out)"
+git config -f trellis.config tracker.kind none
+tl_eq 'without a tracker it is not asked' '0' "$(doctor)"
+tl_lacks '  and says nothing of it' 'signed in' "$(out)"
+git config -f trellis.config --unset tracker.kind
+rm "$tools/gh"
+tl_eq 'a gh that is missing and not required is a warning' '0' "$(doctor)"
+tl_has '  that says what needs it' 'warn  gh not found (tracker.kind = github: every issue command needs it)' "$(out)"
+git config -f trellis.config toolchain.require gh
+tl_eq 'a gh that is missing and required fails' '1' "$(doctor)"
+tl_has '  by the line of toolchain.require' 'FAIL  gh not found ([toolchain] require = gh)' "$(out)"
+tl_lacks '  and no second one' 'warn  gh not found' "$(out)"
+git config -f trellis.config --unset-all toolchain.require
+gh_stub 0
+
+printf '\nthe check of the project\n'
+# project_says <script>: the doctorCheck of the project is that script.
+project_says() { printf '%s\n' "$1" > env-check.sh; }
+git config -f trellis.config command.doctorCheck env
+tl_eq 'a doctorCheck without a [command] fails' '1' "$(doctor)"
+tl_has '  as any command name without run' 'named but without [command "<name>"] run: env' "$(out)"
+tl_lacks '  and has no section' 'the checks of the project' "$(out)"
+git config -f trellis.config command.env.run 'sh env-check.sh'
+git config -f trellis.config command.env.ci 'echo "ok from ci"'
+warns() { out | sed -n 's/.* \([0-9][0-9]*\) warn$/\1/p' | tail -n 1; }
+project_says ':'
+doctor > /dev/null
+before="$(warns)"
+project_says 'echo "ok docker up"; echo "  info  node 22"; echo "warn: browser old"; echo "okay then"; echo "  a detail"; printf "ok last"'
+tl_eq 'a check that passes passes' '0' "$(doctor)"
+tl_has '  in its own section' 'the checks of the project (env)' "$(out)"
+tl_has '  an ok line in the shape of the doctor' '  ok    docker up' "$(out)"
+tl_has '  an info line after spaces' '  info  node 22' "$(out)"
+tl_has '  a warn line with a colon' '  warn  browser old' "$(out)"
+tl_eq '  and the warn is counted' "$((before + 1))" "$(warns)"
+tl_eq '  a word that only starts like one is printed as it is' '1' "$(out | grep -c '^okay then$')"
+tl_eq '  and so is any other line' '1' "$(out | grep -c '^  a detail$')"
+tl_has '  and a last line without a newline is read' '  ok    last' "$(out)"
+project_says 'echo "FAIL migrations behind"; echo "FAIL no daemon"; exit 1'
+tl_eq 'a FAIL line fails' '1' "$(doctor)"
+tl_has '  in the shape of the doctor' '  FAIL  migrations behind' "$(out)"
+tl_has '  and each is counted, with nothing added for the exit' '2 FAIL, ' "$(out)"
+project_says 'echo "FAIL no daemon"'
+tl_eq 'a FAIL line with exit 0 fails too' '1' "$(doctor)"
+project_says 'echo "boom" >&2; exit 7'
+tl_eq 'a nonzero exit without a FAIL line fails' '1' "$(doctor)"
+tl_has '  once, naming the command and its exit' 'FAIL  the check of the project (env) exited 7' "$(out)"
+tl_has '  with what it printed' 'boom' "$(out)"
+tl_has '  counted once' '1 FAIL, ' "$(out)"
+project_says 'echo "ok at $(basename "$PWD")"'
+mkdir -p deep
+(cd deep && CI='' PATH="$tools" bash "$TRELLIS_ROOT/scripts/doctor.sh" > "$TL_TMP/out.txt" 2>&1)
+tl_has 'it runs from the top level' "  ok    at $(basename "$repo")" "$(out)"
+rmdir deep
+DOCTOR_CI=true doctor > /dev/null
+tl_has 'under CI it is the ci of the command' '  ok    from ci' "$(out)"
+DOCTOR_CI=false doctor > /dev/null
+tl_lacks '  and not with CI=false' 'from ci' "$(out)"
+git config -f trellis.config --unset command.doctorCheck
+git config -f trellis.config --remove-section command.env
+rm env-check.sh
+
 printf '\nbranch\n'
 
 git switch -q -c feature/x
 tl_eq 'a branch out of the shapes fails' '1' "$(doctor)"
 git switch -q -c 3-thing
 tl_eq 'an issue branch passes' '0' "$(doctor)"
+tl_has 'a branch never pushed is a warning' 'warn  branch 3-thing is not on origin (nothing of it is pushed)' "$(out)"
+git commit -q --allow-empty -m 'chore: one (#3)'
+git update-ref refs/remotes/origin/3-thing HEAD
+doctor > /dev/null
+tl_has 'a branch that is on origin has nothing to push' 'ok    nothing to push (origin/3-thing)' "$(out)"
+git commit -q --allow-empty -m 'chore: two (#3)'
+tl_eq 'an unpushed commit passes' '0' "$(doctor)"
+tl_has '  with a warning that counts it' 'warn  1 commit(s) not pushed to origin/3-thing' "$(out)"
+git switch -q --detach
+tl_eq 'a detached HEAD fails' '1' "$(doctor)"
+tl_has '  which it says' 'FAIL  detached HEAD' "$(out)"
 
 tl_done

@@ -3,7 +3,7 @@
 # trellis: the command line of the plugin. Each subcommand is a script of scripts/ or hygiene/.
 #
 #   trellis config get <key> | all <key> | list | subsections <section> | unknown | invalid
-#   trellis doctor                          read-only diagnosis, FAIL exits 1
+#   trellis doctor                          diagnosis (the check of the project aside, read-only), FAIL exits 1
 #   trellis sync                            rewrites the generated blocks and the generated deny
 #   trellis update <tag|sha>                writes the project's copy of trellis
 #   trellis verify [--staged | --upstream] [--ref <sha>]

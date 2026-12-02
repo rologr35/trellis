@@ -1,12 +1,19 @@
 #!/usr/bin/env bash
 #
-# doctor: read-only diagnosis of the environment and of this checkout.
+# doctor: diagnosis of the environment and of this checkout; its own checks are read-only.
 #
 #   trellis doctor
 #
-# One line per check, prefixed ok / warn / info / FAIL, and exit 1 on any FAIL. It never writes and
-# never fetches: the repository state is read from local refs. Env files are checked for presence
-# and never read.
+# One line per check, prefixed ok / warn / info / FAIL, and exit 1 on any FAIL. Its own checks never
+# write and never fetch: the repository state is read from local refs, and the one question asked
+# outside the machine is `gh auth status`. Env files are checked for presence and never read.
+#
+# command.doctorCheck names the [command] of the checks of the project, which runs after these, from
+# the top level, in a section of its own: its `ci` under CI (the variable CI, other than false and 0)
+# when it has one, else its `run`. It is code of the project, and what it does is not bound by the
+# lines above. A line it prints that starts, after blanks, with ok, info, warn or FAIL, followed by
+# a blank, a colon or nothing, is printed and counted as one of the doctor; any other is printed as it
+# is. A nonzero exit with no FAIL line is one FAIL.
 #
 # FAIL: a key of trellis.config outside lib/schema, a value outside the accepted ones of an enum
 # key of lib/schema (project.locale, tracker.kind, workspace.kind and the rest), a value of
@@ -18,7 +25,8 @@
 # ANTHROPIC_API_KEY exported (the subscription stops being used and every token is billed as API
 # usage, silently, so it is a FAIL and not a warning); a branch that is neither the integration
 # branch, the release branch nor an issue branch; a [command] secretScan configured and missing;
-# a [toolchain] envFile missing.
+# a [toolchain] envFile missing; with tracker.kind = github, a `gh auth status` that fails (it fails when
+# any account of gh has a problem, not only the active one, and offline).
 # warn: a rung with pr = true that no file under .github/workflows/ runs (it holds the command's
 # run text, or its ci text when set: a plain substring search, so a folded `run: >-`, a comment or
 # a commented-out step is misjudged, and `npm test` is found inside `pnpm test`; a hint, not a
@@ -26,13 +34,16 @@
 # github; in a public project, no list of private names, or git hooks that do not call `trellis
 # private-names`; a version newer than the one of the copy, as the last session asked; the plugin enabled in a project with a copy; without a copy, the installed plugin is not at the
 # sha the project pins; the repository of trellis judged by another checkout; no secret scanner configured; uncommitted changes, unpushed
-# commits, worktrees of branches missing from origin. info: what the release is waiting for.
+# commits, worktrees of branches missing from origin; with tracker.kind = github, no gh when
+# [toolchain] require does not name it. info: what the release is waiting for.
 
 set -uo pipefail
 
 TRELLIS_ROOT="${TRELLIS_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 # shellcheck source=../lib/config.sh
 . "$TRELLIS_ROOT/lib/config.sh"
+# shellcheck source=../lib/project-check.sh
+. "$TRELLIS_ROOT/lib/project-check.sh"
 # shellcheck source=../lib/find-trellis.sh
 . "$TRELLIS_ROOT/lib/find-trellis.sh"
 
@@ -115,7 +126,8 @@ else
   fi
   missing_commands=''
   for name in $(tc_all command.check) $(tc_get command.secretScan) $(tc_get command.install) $(tc_get command.notify) \
-    $(tc_get command.pullRequestCheck) $(tc_get command.issueCheck) $(tc_get command.commitCheck); do
+    $(tc_get command.pullRequestCheck) $(tc_get command.issueCheck) $(tc_get command.commitCheck) \
+    $(tc_get command.doctorCheck); do
     [ -n "$(tc_get "command.$name.run")" ] || missing_commands="$missing_commands $name"
   done
   for rung in $(tc_subsections rung); do
@@ -158,6 +170,17 @@ while IFS= read -r requirement; do
     fail "$tool $found is older than $minimum"
   fi
 done <<< "$(tc_all toolchain.require)"
+if [ "$(tc_get tracker.kind)" = 'github' ]; then
+  if command -v gh >/dev/null 2>&1; then
+    if gh auth status </dev/null >/dev/null 2>&1; then
+      ok 'gh is signed in'
+    else
+      fail 'gh auth status fails (a signed-out account, an expired token or no network): run gh auth status, and gh auth login'
+    fi
+  elif ! tc_all toolchain.require | grep -qE '^gh( |$)'; then
+    warn 'gh not found (tracker.kind = github: every issue command needs it)'
+  fi
+fi
 
 # ------------------------------------------------------------------------------------------------
 section 'claude code and trellis'
@@ -416,6 +439,35 @@ if [ "$stale" -eq 0 ]; then
   ok 'no worktree of a branch missing from origin (local refs; the prune fetches)'
 else
   warn "$stale worktree(s) whose branch is not on origin: trellis worktree prune says which are safe"
+fi
+
+# ------------------------------------------------------------------------------------------------
+# A name without a run is the FAIL of the config section.
+project_name="$(tc_get command.doctorCheck)"
+project_command=''
+if [ -n "$project_name" ] && [ -n "$(tc_get "command.$project_name.run")" ]; then
+  project_command="$(project_run "$project_name")"
+fi
+if [ -n "$project_command" ]; then
+  section "the checks of the project ($project_name)"
+  failed_before=$fail_count
+  project_output="$(bash -c "$project_command" </dev/null 2>&1)"
+  project_status=$?
+  shape='^[[:space:]]*(ok|info|warn|FAIL)(:|[[:space:]]|$)[[:space:]]*(.*)$'
+  if [ -n "$project_output" ]; then
+    while IFS= read -r line; do
+      if [[ "$line" =~ $shape ]]; then
+        kind="${BASH_REMATCH[1]}"
+        [ "$kind" != FAIL ] || kind=fail
+        "$kind" "${BASH_REMATCH[3]}"
+      else
+        printf '%s\n' "$line"
+      fi
+    done <<< "$project_output"
+  fi
+  if [ "$project_status" -ne 0 ] && [ "$fail_count" -eq "$failed_before" ]; then
+    fail "the check of the project ($project_name) exited $project_status"
+  fi
 fi
 
 # ------------------------------------------------------------------------------------------------

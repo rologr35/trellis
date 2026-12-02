@@ -63,6 +63,8 @@ command.notify|single|
 command.pullRequestCheck|single|
 command.issueCheck|single|
 command.commitCheck|single|
+# The checks of the project that `trellis doctor` runs after its own.
+command.doctorCheck|single|
 command.*.run|single|
 command.*.description|single|
 command.*.ci|single|
