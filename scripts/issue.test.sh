@@ -905,7 +905,7 @@ layers_of() {
 nothing='a run ends in a pull request, and the plan names no file to change'
 for layers in 'Nothing changes in the repository.' 'None: the run measures with `git log` and reports.' 'No file.
 
-New: none'; do
+New: none' 'New: none, the run only reports what `git log` shows' 'New: a report, from `wc -l`' 'New: none, `tracker.kind` stays'; do
   layers_of "$layers"
   tl_eq "--unattended refuses a plan that names no file ($(printf '%s' "$layers" | head -n 1))" '1' "$(claim_of 32 --unattended)"
   tl_has '  saying why' "cannot take it: $nothing" "$(out)"
@@ -913,7 +913,7 @@ New: none'; do
 done
 tl_eq 'which a person takes' '0' "$(claim_of 32)"
 # `docs` is a folder of the integration branch that only the tree tells from a key.
-for layers in '- `lib/a.sh`' 'New: `notes/report.md`' '- `docs`' '- New:
+for layers in '- `lib/a.sh`' 'New: `notes/report.md`' '- `docs`' '- `./docs`' '- `docs:12`' '- New:
   - `REPORT`'; do
   layers_of "$layers"
   tl_eq "--unattended takes a plan that names one ($(printf '%s' "$layers" | tail -n 1))" '0' "$(claim_of 32 --unattended)"

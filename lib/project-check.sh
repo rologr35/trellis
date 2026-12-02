@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# The checks of the project, which run after the ones of trellis: `trellis pr-check` and `trellis issue
-# check` source it, after lib/config.sh.
+# The checks of the project, which run after the ones of trellis: `trellis pr-check`, `trellis issue
+# check` and `trellis doctor` source it, after lib/config.sh.
 #
 #   project_check <key> <who> <file>
 #

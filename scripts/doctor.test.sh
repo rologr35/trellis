@@ -372,7 +372,7 @@ doctor > /dev/null
 tl_has 'a gh signed in is ok' 'ok    gh is signed in' "$(out)"
 gh_stub 1
 tl_eq 'a gh signed out fails' '1' "$(doctor)"
-tl_has '  saying what to run' 'FAIL  gh is not signed in (gh auth status): run gh auth login' "$(out)"
+tl_has '  saying what to run' 'FAIL  gh auth status fails (a signed-out account, an expired token or no network): run gh auth status, and gh auth login' "$(out)"
 git config -f trellis.config tracker.kind none
 tl_eq 'without a tracker it is not asked' '0' "$(doctor)"
 tl_lacks '  and says nothing of it' 'signed in' "$(out)"

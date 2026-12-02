@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# doctor: read-only diagnosis of the environment and of this checkout.
+# doctor: diagnosis of the environment and of this checkout; its own checks are read-only.
 #
 #   trellis doctor
 #
@@ -25,7 +25,8 @@
 # ANTHROPIC_API_KEY exported (the subscription stops being used and every token is billed as API
 # usage, silently, so it is a FAIL and not a warning); a branch that is neither the integration
 # branch, the release branch nor an issue branch; a [command] secretScan configured and missing;
-# a [toolchain] envFile missing; with tracker.kind = github, a gh that is not signed in.
+# a [toolchain] envFile missing; with tracker.kind = github, a `gh auth status` that fails (it fails when
+# any account of gh has a problem, not only the active one, and offline).
 # warn: a rung with pr = true that no file under .github/workflows/ runs (it holds the command's
 # run text, or its ci text when set: a plain substring search, so a folded `run: >-`, a comment or
 # a commented-out step is misjudged, and `npm test` is found inside `pnpm test`; a hint, not a
@@ -174,7 +175,7 @@ if [ "$(tc_get tracker.kind)" = 'github' ]; then
     if gh auth status </dev/null >/dev/null 2>&1; then
       ok 'gh is signed in'
     else
-      fail 'gh is not signed in (gh auth status): run gh auth login'
+      fail 'gh auth status fails (a signed-out account, an expired token or no network): run gh auth status, and gh auth login'
     fi
   elif ! tc_all toolchain.require | grep -qE '^gh( |$)'; then
     warn 'gh not found (tracker.kind = github: every issue command needs it)'

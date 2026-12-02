@@ -61,7 +61,7 @@ Each of these keys of `trellis.config` has as its default what trellis does with
 | `style.bareReference` | `refuse` (the default) or `allow`: whether a `#N` stands in a sentence of a body, an issue or a commit. The issue of a commit stays required. |
 | `issue.class` | `line` (the default) or `label`: with `label` the class of an issue is the one label S, M or L it has, and `trellis issue create` wants `--class`. |
 | `command.pullRequestCheck`, `command.issueCheck`, `command.commitCheck` | The name of a `[command]` that judges what trellis does not: a pull request body, an issue or a commit message. |
-| `command.doctorCheck` | The name of a `[command]` with the checks of the environment of the project, which `trellis doctor` runs after its own. |
+| `command.doctorCheck` | The name of a `[command]` with the checks of the environment of the project, which `trellis doctor` runs after its own, from the top level and without `TRELLIS_FILE` or `TRELLIS_BRANCH`. The ratchet does not watch it. |
 
 A check of the project runs after the one of trellis, also when that one fails, from the top level, with the text in the file of `TRELLIS_FILE` and the branch in `TRELLIS_BRANCH`; nothing is interpolated in its command. Its exit fails the check. Under CI it is the `ci` of the command when it has one, and there it is code of the branch, as `command.check` is: the job that runs it only reads, and the ratchet sees the key go, not what `run` says.
 
