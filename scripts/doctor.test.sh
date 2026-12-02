@@ -31,7 +31,8 @@ stub gitleaks 'gitleaks 8.18.0'
 gh_stub() { printf '#!/bin/sh\n[ "$1 $2" = "auth status" ] && exit %s\nexit 64\n' "$1" > "$tools/gh"; chmod +x "$tools/gh"; }
 gh_stub 0
 
-doctor() { PATH="$tools" bash "$TRELLIS_ROOT/scripts/doctor.sh" > "$TL_TMP/out.txt" 2>&1; echo $?; }
+# CI of the machine that runs the suite is not the one of the case: DOCTOR_CI is.
+doctor() { CI="${DOCTOR_CI:-}" PATH="$tools" bash "$TRELLIS_ROOT/scripts/doctor.sh" > "$TL_TMP/out.txt" 2>&1; echo $?; }
 out() { cat "$TL_TMP/out.txt"; }
 
 ln -s "$NODE" "$tools/node"
@@ -423,12 +424,12 @@ tl_has '  with what it printed' 'boom' "$(out)"
 tl_has '  counted once' '1 FAIL, ' "$(out)"
 project_says 'echo "ok at $(basename "$PWD")"'
 mkdir -p deep
-(cd deep && PATH="$tools" bash "$TRELLIS_ROOT/scripts/doctor.sh" > "$TL_TMP/out.txt" 2>&1)
+(cd deep && CI='' PATH="$tools" bash "$TRELLIS_ROOT/scripts/doctor.sh" > "$TL_TMP/out.txt" 2>&1)
 tl_has 'it runs from the top level' "  ok    at $(basename "$repo")" "$(out)"
 rmdir deep
-CI=true doctor > /dev/null
+DOCTOR_CI=true doctor > /dev/null
 tl_has 'under CI it is the ci of the command' '  ok    from ci' "$(out)"
-CI=false doctor > /dev/null
+DOCTOR_CI=false doctor > /dev/null
 tl_lacks '  and not with CI=false' 'from ci' "$(out)"
 git config -f trellis.config --unset command.doctorCheck
 git config -f trellis.config --remove-section command.env
