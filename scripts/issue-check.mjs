@@ -31,6 +31,7 @@ import {existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {loadConfig} from '../lib/config.mjs';
+import {repoOfIssue} from '../lib/github.mjs';
 import {globToRegExp} from '../lib/glob.mjs';
 import {ISSUE, PR_SECTIONS, STOP, localeOf} from '../lib/locale.mjs';
 import {styleMisses} from '../lib/style.mjs';
@@ -552,11 +553,14 @@ const firstLine = comment => (comment.body ?? '').replace(/\r\n/g, '\n').split('
 /** The mark a comment opens with: its first line starts with it, as a comment written on the web may add text. */
 const opensWith = (comment, mark) => firstLine(comment).startsWith(mark);
 
-/** The newest mark, resumed, stopped or a stop order (ordered), of someone who may write in the repository, or ''. */
+/** The mark of someone who may write in the repository that holds the issue: ordered when a stop order
+ * (`<!-- trellis:stop -->`) came after the last resumed mark, which the run's own stopped mark does not
+ * undo; otherwise the newest, resumed or stopped; or ''. */
 function newestMark(comments) {
   const markOf = c => (opensWith(c, MARKS.resumed) ? 'resumed' : opensWith(c, MARKS.stopped) ? 'stopped' : opensWith(c, MARKS.stop) ? 'ordered' : '');
   const marks = byTime(comments).filter(mayWrite).map(markOf).filter(Boolean);
-  return marks.at(-1) ?? '';
+  if (marks.slice(marks.lastIndexOf('resumed') + 1).includes('ordered')) return 'ordered';
+  return marks.filter(m => m !== 'ordered').at(-1) ?? '';
 }
 
 /** Whether a run still has the issue, in the order of the contract: [answer, exit status]. */
@@ -574,8 +578,7 @@ function mandate(issue, comments, login, since) {
 
 if (mode === 'closes') {
   const n = Number(commentsFile);
-  const url = existsSync(process.argv[5] ?? '') ? JSON.parse(readFileSync(process.argv[5], 'utf8')).repository_url ?? '' : '';
-  const repo = /^https:\/\/api\.github\.com\/repos\/([\w.-]+\/[\w.-]+)$/.exec(url)?.[1] ?? '';
+  const repo = existsSync(process.argv[5] ?? '') ? repoOfIssue(JSON.parse(readFileSync(process.argv[5], 'utf8'))) : '';
   for (const pull of commentsOf(file)) if (closedIssues(readBody(pull.body ?? ''), repo).includes(n)) console.log(pull.number);
   process.exit(0);
 }
@@ -609,7 +612,13 @@ if (!['body', 'class', 'stop', 'refusal', 'follow-up'].includes(mode)) {
   }
   if (mode === 'mark') console.log(newestMark(commentsOf(commentsFile)));
   if (mode === 'mandate') {
-    const [answer, status] = mandate(JSON.parse(text), commentsOf(commentsFile), process.argv[5], Date.parse(process.argv[6]));
+    let answer = 'stop: the issue could not be judged';
+    let status = 2;
+    try {
+      [answer, status] = mandate(JSON.parse(text), commentsOf(commentsFile), process.argv[5], Date.parse(process.argv[6]));
+    } catch (error) {
+      console.error(`issue mandate: ${error.message}`);
+    }
     console.log(answer);
     process.exitCode = status;
   }

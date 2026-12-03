@@ -183,10 +183,9 @@ gh_offline() {
   local dir="$1" lib status
   shift
   lib="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-  gh_repo "$dir" '' || true
   GH_AS_ACCOUNT="the folder $GH_OFFLINE"
   GH_AS_ERR=''
-  GH_AS_OUT="$(cd "$dir" 2>/dev/null && node "$lib/gh-offline.mjs" "$GH_OFFLINE" "$GH_REPO_PATH" "$@")"
+  GH_AS_OUT="$(cd "$dir" 2>/dev/null && node "$lib/gh-offline.mjs" "$GH_OFFLINE" "$@")"
   status=$?
   [ "$status" -ne 2 ] || exit 2
   return "$status"

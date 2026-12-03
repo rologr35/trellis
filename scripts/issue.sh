@@ -32,8 +32,10 @@
 # the claim refuses); the branches of origin, which the claim does not ask (pulls.json says whether an open pull
 # request closes the issue); the duplicates of a follow-up, which creates nothing, prints the issue it
 # would create and exits 2. A write goes to <dir>/writes.jsonl, in order, for the session to make with
-# its tool; a body is a file in the folder. The assignment carries its precondition, the issue with no
-# assignee, which the session reads before it: the claim does not read the issue again.
+# its tool; a body is a file in the folder; a write without issue.json, whose repository_url names the
+# repository, exits 2. The assignment carries its precondition, the issue with no assignee, which the
+# session reads before it, and its postcondition, the issue with that assignee alone, which it reads
+# after: the claim does not read the issue again.
 #
 # The check: the five sections of project.locale present, once, in order and not empty; each item of
 # Out of scope with its Source, unless the list is only `none`; the last line with text `Complexity: S`, M or L; every path in
@@ -75,8 +77,10 @@
 # `<!-- trellis:resumed -->`, with the page of the session (CLAUDE_CODE_REMOTE_SESSION_ID) on the next
 # line in a cloud session. --unattended --resume refuses an issue whose newest mark of an owner, a member
 # or a collaborator (resumed, the stop's, or a stop order) is the resumed one while an open pull request
-# closes it: a person has it. --unattended refuses one whose newest such mark is a stop order
-# (`<!-- trellis:stop -->`): a person resumes it.
+# closes it: a person has it. --unattended refuses one with a stop order (`<!-- trellis:stop -->`) after
+# its last resumed mark, which the run's own stopped mark does not undo: a person resumes it. mandate
+# --since takes a time with its offset (Z or +hh:mm); a judgment that fails prints `stop: the issue could
+# not be judged`, exit 2.
 #
 # The mandate, judged from the issue and its comments, in this order, of the comments created after
 # --since by an owner, a member or a collaborator: an issue not open prints `stop: <state>`; one whose
@@ -439,7 +443,7 @@ claim_issue() {
 
   mark="$(judge mark "$ISSUE_TMP/issue.json" "$ISSUE_TMP/comments.json")" || return 1
   if [ "$unattended" = true ] && [ "$mark" = ordered ]; then
-    refuse_claim "$n" 'a stop was ordered after its last mark: a person resumes it'
+    refuse_claim "$n" 'a stop was ordered after it was last resumed: a person resumes it'
     return 1
   fi
   if [ "$unattended" = true ] && [ "$resume" = true ] && [ "$mark" = resumed ]; then
@@ -524,7 +528,7 @@ mandate() {
   number="${number#\#}"
   case "$number" in '' | *[!0-9]*) usage ;; esac
   [ -n "$login" ] && [ -n "$since" ] || usage
-  node -e 'process.exit(/^\d{4}-\d{2}-\d{2}T/.test(process.argv[1]) && !Number.isNaN(Date.parse(process.argv[1])) ? 0 : 1)' "$since" || usage
+  node -e 'process.exit(/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(process.argv[1]) && !Number.isNaN(Date.parse(process.argv[1])) ? 0 : 1)' "$since" || usage
   want_issue "$number" || return 2
   judge mandate "$ISSUE_TMP/issue.json" "$ISSUE_TMP/comments.json" "$login" "$since"
 }

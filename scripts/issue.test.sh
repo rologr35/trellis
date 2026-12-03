@@ -1170,6 +1170,10 @@ facts 41 'i.assignees = [{login: "rologr35"}, {login: "other"}]'
 tl_eq 'and one more beside it' 'stop: assignee changed' "$(mandate_of >/dev/null; out)"
 facts 41 'i.assignees = [{login: "RoloGR35"}]'
 tl_eq 'the case of the login does not count' '0' "$(mandate_of)"
+facts 41 'i.assignees = [{}]'
+tl_eq 'an issue it cannot judge' '2' "$(mandate_of)"
+tl_eq '  still prints a stop' 'stop: the issue could not be judged' "$(mandate_of >/dev/null; grep -v '^issue mandate:' "$TL_TMP/out.txt")"
+facts 41 'i.assignees = [{login: "rologr35"}]'
 facts 41 'i.state = "closed"'
 tl_eq 'a closed issue' '1' "$(mandate_of)"
 tl_eq '  is a stop' 'stop: closed' "$(out)"
@@ -1185,6 +1189,8 @@ tl_eq '  of an outsider, ok' 'ok' "$(mandate_of >/dev/null; out)"
 tl_eq 'an issue that cannot be read' '2' "$(status_of mandate 404 --as rologr35 --since 2026-01-01T12:00:00Z)"
 tl_eq 'no --since' '2' "$(status_of mandate 41 --as rologr35)"
 tl_eq 'a --since that is no time' '2' "$(status_of mandate 41 --as rologr35 --since yesterday)"
+tl_eq 'a --since without its offset, which would be read as local time' '2' "$(status_of mandate 41 --as rologr35 --since 2026-01-01T12:00:00)"
+tl_eq '  with +hh:mm it is one' '0' "$(status_of mandate 41 --as rologr35 --since 2026-01-01T12:00:00+00:00)"
 tl_eq 'no --as' '2' "$(status_of mandate 41 --since 2026-01-01T12:00:00Z)"
 tl_has 'the usage of trellis lists mandate' 'issue mandate <n> --as <login> --since <iso>' "$("$TRELLIS" help 2>&1)"
 
@@ -1258,7 +1264,7 @@ tl_eq 'claim reads the folder' '0' "$(status_of claim 43 --offline "$off")"
 tl_eq '  writes nothing on GitHub' '' "$(writes)"
 tl_eq '  nor asks it' '' "$(calls)"
 tl_eq '  and leaves the issue as it was' '' "$(assignees 43)"
-tl_eq '  its assignment in writes.jsonl, with the repository of repository_url and its precondition' '{"method":"POST","path":"repos/rologr35/fixture/issues/43/assignees","fields":{"assignees":["rologr35"]},"precondition":{"method":"GET","path":"repos/rologr35/fixture/issues/43","expect":{"assignees":[]}}}' "$(jsonl)"
+tl_eq '  its assignment in writes.jsonl, with the repository of repository_url and its precondition' '{"method":"POST","path":"repos/rologr35/fixture/issues/43/assignees","fields":{"assignees":["rologr35"]},"precondition":{"method":"GET","path":"repos/rologr35/fixture/issues/43","expect":{"assignees":[]}},"postcondition":{"method":"GET","path":"repos/rologr35/fixture/issues/43","expect":{"assignees":["rologr35"]}}}' "$(jsonl)"
 tl_has '  does not ask origin for branches, which it says' 'offline: not checked: branches' "$(out)"
 tl_has '  which it says' 'writes.jsonl' "$(out)"
 tl_has '  with since' 'since: 2026-01-01T00:00:00Z' "$(out)"
@@ -1284,8 +1290,18 @@ tl_eq '  but not the URL of another repository' '0' "$(status_of claim 43 --offl
 issue_json 46 "$TL_TMP/plain.md" OWNER "$TL_TMP/order.md"
 offline_of 46
 tl_eq 'a stop order newer than every mark' '1' "$(status_of claim 46 --unattended --offline "$off")"
-tl_has '  refuses a run without a person' 'a stop was ordered after its last mark' "$(out)"
+tl_has '  refuses a run without a person' 'a stop was ordered after it was last resumed' "$(out)"
 tl_eq '  writing nothing' '' "$(jsonl)"
+issue_json 46 "$TL_TMP/plain.md" OWNER "$TL_TMP/order.md" OWNER "$TL_TMP/stopped.md"
+facts 46 'i.assignees = [{login: "rologr35"}]; i.labels = [{name: "stopped"}]'
+offline_of 46
+tl_eq 'a stop order the run obeyed with its stopped mark' '1' "$(status_of claim 46 --unattended --resume --offline "$off")"
+tl_has '  still refuses a run without a person' 'a stop was ordered after it was last resumed' "$(out)"
+issue_json 46 "$TL_TMP/plain.md" OWNER "$TL_TMP/order.md" OWNER "$TL_TMP/stopped.md" OWNER "$TL_TMP/resumed.md"
+facts 46 'i.assignees = [{login: "rologr35"}]; i.labels = [{name: "stopped"}]'
+offline_of 46
+status_of claim 46 --unattended --resume --offline "$off" >/dev/null
+tl_lacks '  until a person resumes it' 'a stop was ordered' "$(out)"
 offline_of 43
 rm "$off/user.json"
 tl_eq 'a claim without user.json' '2' "$(status_of claim 43 --offline "$off")"
@@ -1325,8 +1341,11 @@ tl_eq '  and its writes in order' 'GET labels?per_page=100|POST issues/44/labels
 tl_has '  which it says' 'writes.jsonl' "$(out)"
 offline_of 44
 rm "$off/issue.json"
-tl_eq 'stop offline without issue.json, and an origin that names no repository' '2' "$(status_of stop 44 --body-file "$TL_TMP/stop.md" --offline "$off")"
+git remote set-url origin https://github.com/rologr35/fixture.git
+tl_eq 'stop offline without issue.json, even with an origin that names a repository' '2' "$(status_of stop 44 --body-file "$TL_TMP/stop.md" --offline "$off")"
+git remote set-url origin "$remote"
 tl_has '  says the repository is unknown' 'the repository is unknown' "$(out)"
+tl_eq '  and queues nothing' '' "$(jsonl)"
 tl_eq 'GH_OFFLINE inherited by a script that sources lib/gh.sh' 'unset' "$(GH_OFFLINE="$off" bash -c '. "$1/lib/gh.sh"; printf %s "${GH_OFFLINE:-unset}"' _ "$TRELLIS_ROOT")"
 
 rm -rf "$off"
