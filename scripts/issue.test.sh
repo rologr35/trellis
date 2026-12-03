@@ -96,6 +96,7 @@ if (method === 'GET') {
     answer(load(at('tags.json')).filter(t => t.startsWith(m[1])).map(t => ({ref: `refs/tags/${t}`})));
   }
   if ((m = is(/^pulls\/(\d+)$/))) answer(load(at(`pr-${m[1]}.json`)));
+  if (is(/^pulls$/)) answer(JSON.parse(read(at('pulls.json')) ?? '[]'));
   if (is(/^labels$/)) {
     const labels = read('labels');
     if (labels === null) refused(404, 'no labels');
@@ -163,7 +164,7 @@ issue_json() {
     const [dir, n, body, ...rest] = process.argv.slice(1);
     const comments = [];
     for (let i = 0; i < rest.length; i += 2) comments.push({user: {login: "x"}, author_association: rest[i], body: readFileSync(rest[i + 1], "utf8"), created_at: `2026-01-0${2 + i / 2}T00:00:00Z`});
-    const issue = {number: Number(n), state: "open", html_url: `https://github.com/rologr35/fixture/issues/${n}`, user: {login: "rologr35"}, author_association: "OWNER", created_at: "2026-01-01T00:00:00Z", assignees: [], labels: [], body: readFileSync(body, "utf8")};
+    const issue = {number: Number(n), state: "open", html_url: `https://github.com/rologr35/fixture/issues/${n}`, repository_url: "https://api.github.com/repos/rologr35/fixture", user: {login: "rologr35"}, author_association: "OWNER", created_at: "2026-01-01T00:00:00Z", assignees: [], labels: [], body: readFileSync(body, "utf8")};
     writeFileSync(`${dir}/issue-${n}.json`, JSON.stringify(issue));
     writeFileSync(`${dir}/comments-${n}.json`, JSON.stringify(comments));
   ' "$here" "$1" "${@:2}"
@@ -756,6 +757,13 @@ git commit -q -am 'feat: a'
 tl_eq 'a file of a gate the plan does not name exits 1' '1' "$(status_of gates 21)"
 tl_has '  and is named' '`lib/a.sh` is of the gate money, which the plan does not name' "$(out)"
 tl_lacks '  without the files of no gate' 'README.md' "$(out)"
+mkdir -p "$TL_TMP/gates-off"
+cp "$here/issue-21.json" "$TL_TMP/gates-off/issue.json"
+cp "$here/comments-21.json" "$TL_TMP/gates-off/comments.json"
+rm -f "$GH_FIXTURES/calls.log"
+tl_eq 'gates reads an offline folder' '1' "$(status_of gates 21 --offline "$TL_TMP/gates-off")"
+tl_has '  with the same answer' '`lib/a.sh` is of the gate money, which the plan does not name' "$(out)"
+tl_eq '  asking GitHub nothing' '' "$(cat "$GH_FIXTURES/calls.log" 2>/dev/null)"
 sed 's/^Gates: none\.$/Gates: money/' "$TL_TMP/good.md" > "$TL_TMP/case.md"
 issue_json 22 "$TL_TMP/case.md"
 tl_eq 'a branch of another issue is refused' '1' "$(status_of gates 22)"
@@ -811,7 +819,7 @@ tl_eq 'a claim of its own issue is refused' '1' "$(claim_of 30)"
 tl_has '  which it says' 'it is assigned to rologr35' "$(out)"
 tl_eq '  and writes nothing' '' "$(writes)"
 tl_eq '--resume accepts it' '0' "$(claim_of 30 --resume)"
-tl_eq '  and writes nothing' '' "$(writes)"
+tl_eq '  and writes only the resume mark' 'POST issues/30/comments body' "$(writes)"
 facts 30 'i.assignees = [{login: "other"}]'
 for flags in '' --resume; do
   # shellcheck disable=SC2086
@@ -843,7 +851,7 @@ facts 30 'i.labels = [{name: "stopped"}]'
 tl_eq 'a stopped issue is refused' '1' "$(claim_of 30)"
 tl_has '  naming --resume' 'it is stopped: --resume takes it' "$(out)"
 tl_eq '--resume takes it' '0' "$(claim_of 30 --resume)"
-tl_eq '  and takes the label off' 'DELETE issues/30/labels/stopped' "$(writes)"
+tl_eq '  writes its mark and takes the label off' 'POST issues/30/comments body|DELETE issues/30/labels/stopped|' "$(writes | tr '\n' '|')"
 facts 30 'i.labels = [{name: "stopped"}]; i.assignees = []'
 tl_eq '--resume takes a stopped issue nobody is assigned to, with its branch' '0' "$(claim_of 30 --resume)"
 tl_eq '  assigning it' 'rologr35' "$(assignees 30)"
@@ -1078,6 +1086,237 @@ git config -f trellis.config autonomy.level reckless
 tl_eq 'a level that is none of the three is careful' '4' "$(follow --checked "$head_sha")"
 git config -f trellis.config --remove-section autonomy
 tl_has 'the usage of trellis lists follow-up' 'issue follow-up --title <t>' "$("$TRELLIS" help 2>&1)"
+
+printf '\nsince\n'
+issue_json 36 "$TL_TMP/good.md"
+tl_eq 'a claim of an issue without comments' '0' "$(claim_of 36)"
+tl_has '  prints the creation of the issue as since' 'since: 2026-01-01T00:00:00Z' "$(out)"
+tl_eq '  on the line before the last' 'since: 2026-01-01T00:00:00Z' "$(out | grep -B1 'is assigned to' | head -n 1)"
+tl_has '  whose line is still the last' 'issue claim: #36 is assigned to rologr35' "$(out | tail -n 1)"
+printf 'A note.\n' > "$TL_TMP/note.md"
+issue_json 36 "$TL_TMP/good.md" NONE "$TL_TMP/note.md" OWNER "$TL_TMP/note.md"
+tl_eq 'with comments' '0' "$(claim_of 36)"
+tl_has '  the newest one, whoever wrote it' 'since: 2026-01-03T00:00:00Z' "$(out)"
+
+printf '\nthe resume mark\n'
+issue_json 37 "$TL_TMP/good.md"
+facts 37 'i.assignees = [{login: "rologr35"}]'
+tl_eq 'a person resumes an issue of its own' '0' "$(claim_of 37 --resume)"
+tl_eq '  with a comment' 'POST issues/37/comments body' "$(writes)"
+tl_eq '  whose first line is the mark' '<!-- trellis:resumed -->' "$(last_comment 37 | head -n 1)"
+tl_eq '  and nothing else outside a cloud session' '1' "$(last_comment 37 | grep -c .)"
+rm -f "$GH_FIXTURES"/calls.log "$GH_FIXTURES"/writes.log
+CLAUDE_CODE_REMOTE_SESSION_ID=cse_abc123 "$TRELLIS" issue claim 37 --resume > "$TL_TMP/out.txt" 2>&1
+tl_eq 'in a cloud session the mark names its page' 'https://claude.ai/code/session_abc123' "$(last_comment 37 | sed -n 2p)"
+facts 37 'i.assignees = [{login: "other"}]'
+tl_eq '--resume of an issue of another account' '1' "$(claim_of 37 --resume)"
+tl_eq '  writes no mark' '' "$(writes)"
+facts 37 'i.assignees = [{login: "rologr35"}]'
+printf '[{"number": 50, "body": "Closes #37\\n\\nLesson: none"}]' > "$here/pulls.json"
+tl_eq 'a run resumes an issue a person resumed with an open pull request' '1' "$(claim_of 37 --unattended --resume)"
+tl_has '  and is refused' 'a person has it' "$(out)"
+tl_eq '  writing nothing' '' "$(writes)"
+printf '[{"number": 50, "body": "Closes #38"}]' > "$here/pulls.json"
+tl_eq 'a pull request of another issue does not count' '0' "$(claim_of 37 --unattended --resume)"
+printf '[{"number": 50, "body": "Closes #37"}]' > "$here/pulls.json"
+printf '<!-- trellis:stopped -->\n**Done**: x\n' > "$TL_TMP/stopped.md"
+printf '<!-- trellis:resumed -->\n' > "$TL_TMP/resumed.md"
+issue_json 37 "$TL_TMP/good.md" OWNER "$TL_TMP/resumed.md" COLLABORATOR "$TL_TMP/stopped.md"
+facts 37 'i.assignees = [{login: "rologr35"}]'
+tl_eq 'a stop after the mark gives the issue back to a run' '0' "$(claim_of 37 --unattended --resume)"
+issue_json 37 "$TL_TMP/good.md" OWNER "$TL_TMP/stopped.md" NONE "$TL_TMP/resumed.md"
+facts 37 'i.assignees = [{login: "rologr35"}]'
+tl_eq 'a mark of an outsider does not count' '0' "$(claim_of 37 --unattended --resume)"
+rm "$here/pulls.json"
+
+printf '\nmandate\n'
+# mandate_of <flags>: the mandate of issue 41 for rologr35 since noon of the first day.
+mandate_of() { rm -f "$GH_FIXTURES"/calls.log "$GH_FIXTURES"/writes.log; status_of mandate 41 --as rologr35 --since 2026-01-01T12:00:00Z "$@"; }
+printf '<!-- trellis:stop -->\nStop, the store changed.\n' > "$TL_TMP/order.md"
+printf '## Amendment (2026-01-02)\n\n### Verification\n\n- `lib/a.test.sh` and more.\n' > "$TL_TMP/amend.md"
+mine() { facts 41 'i.assignees = [{login: "rologr35"}]'; }
+issue_json 41 "$TL_TMP/good.md"; mine
+tl_eq 'a run with its mandate' '0' "$(mandate_of)"
+tl_eq '  says ok' 'ok' "$(out)"
+tl_eq '  and writes nothing' '' "$(writes)"
+issue_json 41 "$TL_TMP/good.md" OWNER "$TL_TMP/order.md"; mine
+tl_eq 'a stop ordered by an owner' '1' "$(mandate_of)"
+tl_eq '  says so' 'stop: ordered' "$(out)"
+issue_json 41 "$TL_TMP/good.md" NONE "$TL_TMP/order.md"; mine
+tl_eq 'by an outsider it is ignored' '0' "$(mandate_of)"
+printf '<!-- trellis:stop --> the store changed\r\nStop.\r\n' > "$TL_TMP/crlf.md"
+issue_json 41 "$TL_TMP/good.md" MEMBER "$TL_TMP/crlf.md"; mine
+tl_eq 'a stop written on the web, with text after the mark and \r\n' '1' "$(mandate_of)"
+tl_eq '  is ordered' 'stop: ordered' "$(out)"
+issue_json 41 "$TL_TMP/good.md" OWNER "$TL_TMP/order.md"; mine
+tl_eq 'an order before the claim is not one of this run' '0' "$(status_of mandate 41 --as rologr35 --since 2026-01-05T00:00:00Z)"
+git config -f trellis.config autonomy.runLabel autonomy-run
+issue_json 41 "$TL_TMP/good.md"; mine
+tl_eq 'with autonomy.runLabel, its label taken off' '1' "$(mandate_of)"
+tl_eq '  says so' 'stop: label autonomy-run removed' "$(out)"
+facts 41 'i.labels = [{name: "Autonomy-Run"}]'
+tl_eq '  and with it there, ok' '0' "$(mandate_of)"
+issue_json 41 "$TL_TMP/good.md" OWNER "$TL_TMP/order.md"
+tl_eq 'the order is judged before the label' 'stop: ordered' "$(mandate_of >/dev/null; out)"
+issue_json 41 "$TL_TMP/good.md"
+facts 41 'i.assignees = [{login: "other"}]'
+tl_eq 'the label is judged before the assignee' 'stop: label autonomy-run removed' "$(mandate_of >/dev/null; out)"
+git config -f trellis.config --remove-section autonomy
+tl_eq 'another assignee' '1' "$(mandate_of)"
+tl_eq '  says so' 'stop: assignee changed' "$(out)"
+facts 41 'i.assignees = []'
+tl_eq 'nobody assigned too' 'stop: assignee changed' "$(mandate_of >/dev/null; out)"
+facts 41 'i.assignees = [{login: "rologr35"}, {login: "other"}]'
+tl_eq 'and one more beside it' 'stop: assignee changed' "$(mandate_of >/dev/null; out)"
+facts 41 'i.assignees = [{login: "RoloGR35"}]'
+tl_eq 'the case of the login does not count' '0' "$(mandate_of)"
+issue_json 41 "$TL_TMP/good.md" COLLABORATOR "$TL_TMP/amend.md"; mine
+tl_eq 'an amendment after the claim' '0' "$(mandate_of)"
+tl_eq '  says amended' 'amended' "$(out)"
+tl_eq '  before it, ok' 'ok' "$(status_of mandate 41 --as rologr35 --since 2026-01-05T00:00:00Z >/dev/null; out)"
+issue_json 41 "$TL_TMP/good.md" NONE "$TL_TMP/amend.md"; mine
+tl_eq '  of an outsider, ok' 'ok' "$(mandate_of >/dev/null; out)"
+tl_eq 'an issue that cannot be read' '2' "$(status_of mandate 404 --as rologr35 --since 2026-01-01T12:00:00Z)"
+tl_eq 'no --since' '2' "$(status_of mandate 41 --as rologr35)"
+tl_eq 'a --since that is no time' '2' "$(status_of mandate 41 --as rologr35 --since yesterday)"
+tl_eq 'no --as' '2' "$(status_of mandate 41 --since 2026-01-01T12:00:00Z)"
+tl_has 'the usage of trellis lists mandate' 'issue mandate <n> --as <login> --since <iso>' "$("$TRELLIS" help 2>&1)"
+
+printf '\noffline\n'
+off="$TL_TMP/offline"
+# offline_of <n>: the folder a session saves for issue <n>, from what the stub holds.
+offline_of() {
+  rm -rf "$off"
+  mkdir -p "$off"
+  cp "$here/issue-$1.json" "$off/issue.json"
+  cp "$here/comments-$1.json" "$off/comments.json"
+  printf '{"login": "rologr35"}' > "$off/user.json"
+  printf '[]' > "$off/pulls.json"
+}
+jsonl() { cat "$off/writes.jsonl" 2>/dev/null; }
+# write_field <line> <javascript of w>: what the expression gives for one write of writes.jsonl.
+write_field() { node -e 'const [f, n, js] = process.argv.slice(1); const w = JSON.parse(require("fs").readFileSync(f, "utf8").split("\n")[n - 1]); console.log(eval(js));' "$off/writes.jsonl" "$1" "$2"; }
+# write_list: the method and the path, without repos/<owner>/<repo>/, of each write.
+write_list() { node -e 'const ws = require("fs").readFileSync(process.argv[1], "utf8").split("\n").filter(Boolean).map(l => JSON.parse(l)); console.log(ws.map(w => w.method + " " + w.path.replace(/^repos\/[^/]+\/[^/]+\//, "")).join("|"));' "$off/writes.jsonl"; }
+sed '/^Depends on/d' "$TL_TMP/good.md" > "$TL_TMP/plain.md"
+issue_json 42 "$TL_TMP/plain.md" OWNER "$TL_TMP/amend.md"
+status_of check 42 > /dev/null
+cp "$TL_TMP/out.txt" "$TL_TMP/online.txt"
+status_of check 42 --print > /dev/null
+cp "$TL_TMP/out.txt" "$TL_TMP/online-print.txt"
+offline_of 42
+rm -f "$GH_FIXTURES/calls.log"
+tl_eq 'check reads the folder' '0' "$(status_of check 42 --offline "$off")"
+tl_eq '  and says what GitHub made it say' "$(cat "$TL_TMP/online.txt")" "$(out)"
+tl_eq '  asking GitHub nothing' '' "$(calls)"
+tl_eq 'and the plan it prints' "$(cat "$TL_TMP/online-print.txt")" "$(status_of check 42 --print --offline "$off" >/dev/null; out)"
+issue_json 42 "$TL_TMP/good.md"
+offline_of 42
+tl_eq 'a dependency the folder cannot answer' '1' "$(status_of check 42 --offline "$off")"
+tl_has '  is not checked, which it says' 'offline: not checked: depends on rologr35/x#7' "$(out)"
+facts 42 'i.labels = []'
+rm -f "$GH_FIXTURES"/writes.log
+tl_eq '  and the claim refuses it' '1' "$(status_of claim 42 --offline "$off")"
+tl_has '  as a plan that could not be checked' 'its plan could not be checked' "$(out)"
+tl_eq '  writing nothing' '' "$(jsonl)"
+sed 's/^Depends on:.*$/Depends on: rologr35\/x@v2/' "$TL_TMP/good.md" > "$TL_TMP/case.md"
+issue_json 42 "$TL_TMP/case.md"
+offline_of 42
+status_of check 42 --offline "$off" > /dev/null
+tl_has '  a tag too' 'offline: not checked: depends on rologr35/x@v2' "$(out)"
+tl_eq '  asking GitHub nothing' '' "$(calls)"
+offline_of 42
+rm "$off/comments.json"
+tl_eq 'a folder without a file it needs' '2' "$(status_of check 42 --offline "$off")"
+tl_has '  names it' 'comments.json' "$(out)"
+tl_eq 'a folder that does not exist' '2' "$(status_of check 42 --offline "$TL_TMP/nowhere")"
+issue_json 42 "$TL_TMP/good.md" OWNER "$TL_TMP/note.md"
+offline_of 42
+node -e 'const fs = require("fs"); const f = process.argv[1]; const c = JSON.parse(fs.readFileSync(f)); delete c[0].author_association; fs.writeFileSync(f, JSON.stringify(c));' "$off/comments.json"
+tl_eq 'a comment without author_association' '2' "$(status_of check 42 --offline "$off")"
+tl_has '  names the file and the field' 'comments.json: comment 1 has no author_association' "$(out)"
+node -e 'const fs = require("fs"); const f = process.argv[1]; const c = JSON.parse(fs.readFileSync(f)); c[0].author_association = "OWNER"; delete c[0].created_at; fs.writeFileSync(f, JSON.stringify(c));' "$off/comments.json"
+tl_eq 'nor created_at' '2' "$(status_of check 42 --offline "$off")"
+tl_has '  names it' 'comments.json: comment 1 has no created_at' "$(out)"
+issue_json 43 "$TL_TMP/plain.md"
+offline_of 43
+tl_eq 'the issue of another number' '2' "$(status_of check 42 --offline "$off")"
+tl_has '  is said' 'issue.json is #43' "$(out)"
+tl_eq '--offline without its folder' '2' "$(status_of check 42 --offline)"
+tl_eq '--offline for a command it does not serve' '2' "$(status_of close 5 --offline "$off")"
+
+issue_json 43 "$TL_TMP/plain.md"
+offline_of 43
+rm -f "$GH_FIXTURES"/calls.log "$GH_FIXTURES"/writes.log
+tl_eq 'claim reads the folder' '0' "$(status_of claim 43 --offline "$off")"
+tl_eq '  writes nothing on GitHub' '' "$(writes)"
+tl_eq '  nor asks it' '' "$(calls)"
+tl_eq '  and leaves the issue as it was' '' "$(assignees 43)"
+tl_eq '  its assignment in writes.jsonl, with the repository of repository_url and its precondition' '{"method":"POST","path":"repos/rologr35/fixture/issues/43/assignees","fields":{"assignees":["rologr35"]},"precondition":{"method":"GET","path":"repos/rologr35/fixture/issues/43","expect":{"assignees":[]}}}' "$(jsonl)"
+tl_has '  does not ask origin for branches, which it says' 'offline: not checked: branches' "$(out)"
+tl_has '  which it says' 'writes.jsonl' "$(out)"
+tl_has '  with since' 'since: 2026-01-01T00:00:00Z' "$(out)"
+offline_of 43
+printf '[{"number": 8, "body": "Closes #43"}]' > "$off/pulls.json"
+tl_eq 'an open pull request that closes it' '1' "$(status_of claim 43 --offline "$off")"
+tl_has '  refuses the claim' 'an open pull request closes it: #8' "$(out)"
+tl_eq '  writing nothing' '' "$(jsonl)"
+offline_of 43
+rm "$off/user.json"
+tl_eq 'a claim without user.json' '2' "$(status_of claim 43 --offline "$off")"
+tl_has '  names it' 'user.json' "$(out)"
+printf 'bug\n' > "$GH_FIXTURES/labels"
+issue_json 44 "$TL_TMP/symptom.md"
+offline_of 44
+rm -f "$GH_FIXTURES"/calls.log "$GH_FIXTURES"/writes.log
+tl_eq 'an unattended claim refused offline' '1' "$(status_of claim 44 --unattended --offline "$off")"
+tl_eq '  writes its stop in order: the labels read, the label created when they lack it' 'GET labels?per_page=100|POST issues/44/labels|POST issues/44/comments' "$(write_list)"
+tl_eq '  the read names the label and the write it gates' 'stopped POST labels stopped' "$(write_field 1 'w.absent + " " + w.then.method + " " + w.then.path.replace(/^repos\/[^/]+\/[^/]+\//, "") + " " + w.then.fields.name')"
+tl_eq '  the label of the issue' 'stopped' "$(write_field 2 'w.fields.labels.join()')"
+tl_eq '  the body of the comment outlives the command' '<!-- trellis:stopped -->' "$(head -n 1 "$(write_field 3 'w.bodyFile')")"
+tl_has '  inside the folder' "$off/" "$(write_field 3 'w.bodyFile')"
+tl_eq '  and nothing on GitHub' '' "$(writes)"
+printf '<!-- trellis:resumed -->\n' > "$TL_TMP/resumed.md"
+issue_json 44 "$TL_TMP/plain.md" OWNER "$TL_TMP/resumed.md"
+facts 44 'i.assignees = [{login: "rologr35"}]'
+offline_of 44
+printf '[{"number": 9, "body": "Closes #44"}]' > "$off/pulls.json"
+tl_eq 'the resume mark is judged with pulls.json' '1' "$(status_of claim 44 --unattended --resume --offline "$off")"
+tl_has '  and refused' 'a person has it' "$(out)"
+rm "$off/pulls.json"
+tl_eq '  which it needs' '2' "$(status_of claim 44 --unattended --resume --offline "$off")"
+tl_has '  and names' 'pulls.json' "$(out)"
+offline_of 44
+tl_eq 'an attended resume offline' '0' "$(status_of claim 44 --resume --offline "$off")"
+tl_eq '  writes its mark in writes.jsonl' '<!-- trellis:resumed -->' "$(head -n 1 "$(write_field 1 'w.bodyFile')")"
+
+offline_of 44
+printf '**Done**: x\n\n**Missing**: y\n\n**Needs**: a key\n' > "$TL_TMP/stop.md"
+rm -f "$GH_FIXTURES"/calls.log "$GH_FIXTURES"/writes.log
+tl_eq 'stop offline' '0' "$(status_of stop 44 --body-file "$TL_TMP/stop.md" --offline "$off")"
+tl_eq '  writes nothing on GitHub' '' "$(writes)"
+tl_eq '  and its writes in order' 'GET labels?per_page=100|POST issues/44/labels|POST issues/44/comments' "$(write_list)"
+tl_has '  which it says' 'writes.jsonl' "$(out)"
+
+rm -rf "$off"
+mkdir -p "$off"
+git config -f trellis.config autonomy.level autonomous
+head_sha="$(git ls-remote origin refs/heads/develop | cut -f1)"
+rm -f "$GH_FIXTURES"/calls.log "$GH_FIXTURES"/writes.log
+tl_eq 'follow-up offline creates nothing' '2' "$(status_of follow-up --title 'fix: the thing' --body-file "$TL_TMP/seen.md" --search 'the thing' --checked "$head_sha" --offline "$off")"
+tl_has '  does not search for duplicates, which it says' 'offline: not checked: duplicates' "$(out)"
+tl_has '  prints the issue it would create' 'Title: fix: the thing' "$(out)"
+tl_has '  with its body' 'What was seen.' "$(out)"
+tl_eq '  asks GitHub nothing' '' "$(calls)"
+tl_eq '  and writes nothing' '' "$(jsonl)"
+git config -f trellis.config --remove-section autonomy
+issue_json 45 "$TL_TMP/good.md" OWNER "$TL_TMP/order.md"
+facts 45 'i.assignees = [{login: "rologr35"}]'
+offline_of 45
+tl_eq 'mandate offline' '1' "$(status_of mandate 45 --as rologr35 --since 2026-01-01T12:00:00Z --offline "$off")"
+tl_eq '  the same answer' 'stop: ordered' "$(out)"
+rm "$off/issue.json"
+tl_eq '  and without the issue, 2' '2' "$(status_of mandate 45 --as rologr35 --since 2026-01-01T12:00:00Z --offline "$off")"
 
 printf '\ncreate\n'
 calls() { cat "$GH_FIXTURES/calls.log" 2>/dev/null; }
