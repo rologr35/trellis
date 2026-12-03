@@ -24,7 +24,7 @@ El texto de la rutina, palabra por palabra:
 De rologr35/trellis#3:
 
 - Quitar la etiqueta del disparo no para una ejecución que ya reclamó la issue. Con `autonomy.runLabel` configurada, `trellis issue mandate` la para en su siguiente comprobación; un comentario `<!-- trellis:stop -->` de un owner, un member o un collaborator la para sea cual sea la etiqueta.
-- Un disparo manual siempre abre una sesión nueva. Una parada, un check en rojo o un conflicto lo retoma una persona en una sesión propia, con `trellis issue claim <n> --resume`, cuya marca impide que una ejecución disparada otra vez por error trabaje la issue dos veces.
+- Un disparo manual siempre abre una sesión nueva. Una parada, un check en rojo o un conflicto lo retoma una persona en una sesión propia, con `trellis issue claim <n> --resume`, cuya marca impide que una ejecución disparada otra vez por error con `--resume` trabaje la issue dos veces cuando el pull request de la persona está abierto; antes, la retiene la asignación.
 - Una sesión en la nube que pide aprobación se queda parada, en silencio: se lee el log de la ejecución antes de esperar más. La skill nunca pregunta en una ejecución sin persona; lo que necesita una persona es una parada.
 - Una sesión en la nube no tiene GraphQL, y a menudo tampoco `gh`: `trellis issue` acepta `--offline <dir>` y la sesión hace las escrituras de `<dir>/writes.jsonl` con su herramienta.
 - Una sesión en la nube sin el plugin no tiene la guarda de fusión de `hooks/guard-git.sh`: el arranque prohíbe fusionar, y la cuenta con la que firma la rutina no debería poder fusionar en una rama protegida.

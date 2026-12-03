@@ -1275,6 +1275,18 @@ tl_eq 'an open pull request that closes it' '1' "$(status_of claim 43 --offline 
 tl_has '  refuses the claim' 'an open pull request closes it: #8' "$(out)"
 tl_eq '  writing nothing' '' "$(jsonl)"
 offline_of 43
+printf '[{"number": 10, "body": "Fixes https://github.com/rologr35/fixture/issues/43"}]' > "$off/pulls.json"
+tl_eq 'one that closes it by its URL' '1' "$(status_of claim 43 --offline "$off")"
+tl_has '  refuses it too' 'an open pull request closes it: #10' "$(out)"
+offline_of 43
+printf '[{"number": 11, "body": "Fixes https://github.com/rologr35/other/issues/43"}]' > "$off/pulls.json"
+tl_eq '  but not the URL of another repository' '0' "$(status_of claim 43 --offline "$off")"
+issue_json 46 "$TL_TMP/plain.md" OWNER "$TL_TMP/order.md"
+offline_of 46
+tl_eq 'a stop order newer than every mark' '1' "$(status_of claim 46 --unattended --offline "$off")"
+tl_has '  refuses a run without a person' 'a stop was ordered after its last mark' "$(out)"
+tl_eq '  writing nothing' '' "$(jsonl)"
+offline_of 43
 rm "$off/user.json"
 tl_eq 'a claim without user.json' '2' "$(status_of claim 43 --offline "$off")"
 tl_has '  names it' 'user.json' "$(out)"
@@ -1284,6 +1296,7 @@ offline_of 44
 rm -f "$GH_FIXTURES"/calls.log "$GH_FIXTURES"/writes.log
 tl_eq 'an unattended claim refused offline' '1' "$(status_of claim 44 --unattended --offline "$off")"
 tl_eq '  writes its stop in order: the labels read, the label created when they lack it' 'GET labels?per_page=100|POST issues/44/labels|POST issues/44/comments' "$(write_list)"
+tl_eq '  the read of the labels joins every page' 'true' "$(write_field 1 'w.paginate')"
 tl_eq '  the read names the label and the write it gates' 'stopped POST labels stopped' "$(write_field 1 'w.absent + " " + w.then.method + " " + w.then.path.replace(/^repos\/[^/]+\/[^/]+\//, "") + " " + w.then.fields.name')"
 tl_eq '  the label of the issue' 'stopped' "$(write_field 2 'w.fields.labels.join()')"
 tl_eq '  the body of the comment outlives the command' '<!-- trellis:stopped -->' "$(head -n 1 "$(write_field 3 'w.bodyFile')")"
@@ -1310,6 +1323,11 @@ tl_eq 'stop offline' '0' "$(status_of stop 44 --body-file "$TL_TMP/stop.md" --of
 tl_eq '  writes nothing on GitHub' '' "$(writes)"
 tl_eq '  and its writes in order' 'GET labels?per_page=100|POST issues/44/labels|POST issues/44/comments' "$(write_list)"
 tl_has '  which it says' 'writes.jsonl' "$(out)"
+offline_of 44
+rm "$off/issue.json"
+tl_eq 'stop offline without issue.json, and an origin that names no repository' '2' "$(status_of stop 44 --body-file "$TL_TMP/stop.md" --offline "$off")"
+tl_has '  says the repository is unknown' 'the repository is unknown' "$(out)"
+tl_eq 'GH_OFFLINE inherited by a script that sources lib/gh.sh' 'unset' "$(GH_OFFLINE="$off" bash -c '. "$1/lib/gh.sh"; printf %s "${GH_OFFLINE:-unset}"' _ "$TRELLIS_ROOT")"
 
 rm -rf "$off"
 mkdir -p "$off"

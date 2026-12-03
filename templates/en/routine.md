@@ -24,7 +24,7 @@ The text of the routine, word for word:
 From rologr35/trellis#3:
 
 - Removing the trigger label does not stop a run that already claimed the issue. With `autonomy.runLabel` set, `trellis issue mandate` stops it at its next check; a comment `<!-- trellis:stop -->` of an owner, a member or a collaborator stops it whatever the label.
-- A manual trigger always opens a new session. A stop, a red check or a conflict is resumed by a person in a session of their own, with `trellis issue claim <n> --resume`, whose mark keeps a run fired again by mistake from working the issue twice.
+- A manual trigger always opens a new session. A stop, a red check or a conflict is resumed by a person in a session of their own, with `trellis issue claim <n> --resume`, whose mark keeps a run fired again by mistake with `--resume` from working the issue twice once the person's pull request is open; before it, the assignment is what holds it.
 - A cloud session that asks for approval stays stopped, silently: read the run's log before waiting any longer. The skill never asks a question in an unattended run; what needs a person is a stop.
 - A cloud session has no GraphQL, and often no `gh`: `trellis issue` takes `--offline <dir>` and the session makes the writes of `<dir>/writes.jsonl` with its tool.
 - A cloud session without the plugin has no merge guard of `hooks/guard-git.sh`: the bootstrap forbids the merge, and the account the routine signs as should not be able to merge into a protected branch.

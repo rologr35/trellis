@@ -35,13 +35,16 @@
 # only when the status is 0. The result of each lookup is kept for the run: a token per account, and
 # the account of step 3 per repository.
 #
-# GH_OFFLINE, set to a folder, is a session without gh (a cloud session, whose GitHub is its own tool):
+# GH_OFFLINE, set to a folder by the script after it sources this file (never inherited: sourcing it
+# unsets it), is a session without gh (a cloud session, whose GitHub is its own tool):
 # gh_api, gh_label and gh_user ask nothing of GitHub. A read is answered from the files of the folder and
 # a write is appended to <folder>/writes.jsonl, for the session to make in that order
 # (lib/gh-offline.mjs). What the folder cannot answer (a file or a field missing, another endpoint) is
 # said and exits the script with 2: a script that sets GH_OFFLINE calls these outside a subshell.
 #
 # Works with bash 3.2.
+
+unset GH_OFFLINE
 
 command -v tc_get >/dev/null 2>&1 || . "$(dirname "${BASH_SOURCE[0]}")/config.sh"
 

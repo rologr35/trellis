@@ -28,8 +28,8 @@
 # every page joined), user.json (the REST object of user) and pulls.json (the REST array of the open pull
 # requests), each when the command needs it. A file missing, or an object without a field the command
 # reads, is said with its name and exits 2. What the folder cannot answer is a line `offline: not
-# checked: <what>`: a dependency of the plan, which the check counts as unread (exit 2, and the claim
-# refuses); the branches of origin, which the claim does not ask (pulls.json says whether an open pull
+# checked: <what>`: a dependency of the plan, which the check counts as unread (exit 1, as online, and
+# the claim refuses); the branches of origin, which the claim does not ask (pulls.json says whether an open pull
 # request closes the issue); the duplicates of a follow-up, which creates nothing, prints the issue it
 # would create and exits 2. A write goes to <dir>/writes.jsonl, in order, for the session to make with
 # its tool; a body is a file in the folder. The assignment carries its precondition, the issue with no
@@ -74,8 +74,9 @@
 # writes, after the refusals and before the assignment, a comment whose first line is
 # `<!-- trellis:resumed -->`, with the page of the session (CLAUDE_CODE_REMOTE_SESSION_ID) on the next
 # line in a cloud session. --unattended --resume refuses an issue whose newest mark of an owner, a member
-# or a collaborator (resumed, or the stop's) is the resumed one while an open pull request closes it: a
-# person has it.
+# or a collaborator (resumed, the stop's, or a stop order) is the resumed one while an open pull request
+# closes it: a person has it. --unattended refuses one whose newest such mark is a stop order
+# (`<!-- trellis:stop -->`): a person resumes it.
 #
 # The mandate, judged from the issue and its comments, in this order, of the comments created after
 # --since by an owner, a member or a collaborator: an issue not open prints `stop: <state>`; one whose
@@ -250,7 +251,7 @@ open_pulls() {
     gh_api . '' 'pulls?state=open&per_page=100' --paginate --jq '.[]' || return 1
     printf '%s' "$GH_AS_OUT" > "$ISSUE_TMP/pulls.json"
   fi
-  ISSUE_HELD="$(judge closes "$ISSUE_TMP/pulls.json" "$1" | sed 's/^/#/' | tr '\n' ' ' | sed 's/ $//')"
+  ISSUE_HELD="$(judge closes "$ISSUE_TMP/pulls.json" "$1" "$ISSUE_TMP/issue.json" | sed 's/^/#/' | tr '\n' ' ' | sed 's/ $//')"
 }
 
 # The same, and the error of gh when it fails.
@@ -389,7 +390,7 @@ stop_issue() {
 }
 
 claim_issue() {
-  local number='' unattended=false resume=false arg n branches own checked since
+  local number='' unattended=false resume=false arg n branches own checked since mark
   for arg in "$@"; do
     case "$arg" in
       --unattended) unattended=true ;;
@@ -436,7 +437,12 @@ claim_issue() {
     fi
   fi
 
-  if [ "$unattended" = true ] && [ "$resume" = true ] && [ "$(judge mark "$ISSUE_TMP/issue.json" "$ISSUE_TMP/comments.json")" = resumed ]; then
+  mark="$(judge mark "$ISSUE_TMP/issue.json" "$ISSUE_TMP/comments.json")" || return 1
+  if [ "$unattended" = true ] && [ "$mark" = ordered ]; then
+    refuse_claim "$n" 'a stop was ordered after its last mark: a person resumes it'
+    return 1
+  fi
+  if [ "$unattended" = true ] && [ "$resume" = true ] && [ "$mark" = resumed ]; then
     if ! open_pulls "$n"; then
       refuse_claim "$n" "its open pull requests could not be read as $GH_AS_ACCOUNT: ${GH_AS_ERR:-gh failed}"
       return 1
@@ -716,7 +722,6 @@ close_issues() {
 action="$1"
 shift
 # --offline <dir>, wherever it is, for the commands that take it. GH_OFFLINE comes from it alone.
-unset GH_OFFLINE
 offline=''
 set_offline=false
 kept=()

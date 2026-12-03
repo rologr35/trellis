@@ -17,16 +17,17 @@
 //   node issue-check.mjs gates <json> <comments>   judges the files of the branch against the gates of the plan
 //   node issue-check.mjs since <json> <comments>   prints when the issue was last written: the created_at of
 //                                       its newest comment, or of the issue without comments
-//   node issue-check.mjs mark <json> <comments>    prints the newest mark of a person, resumed or stopped,
-//                                       or nothing
-//   node issue-check.mjs closes <pulls> <n>        prints the number of each pull request, one per line in
-//                                       the file, whose body closes #<n>
+//   node issue-check.mjs mark <json> <comments>    prints the newest mark of a person, resumed, stopped or
+//                                       ordered (a stop order), or nothing
+//   node issue-check.mjs closes <pulls> <n> <json>  prints the number of each pull request, one per
+//                                       line in the file, whose body closes #<n>, or names it in the
+//                                       repository of the repository_url of <json>
 //   node issue-check.mjs mandate <json> <comments> <login> <since>   prints whether a run still has the
 //                                       issue: stop: <why> (exit 1), amended and since: <iso>, or ok
 // The text is data: nothing in it is run.
 
 import {execFileSync} from 'node:child_process';
-import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {loadConfig} from '../lib/config.mjs';
@@ -551,9 +552,10 @@ const firstLine = comment => (comment.body ?? '').replace(/\r\n/g, '\n').split('
 /** The mark a comment opens with: its first line starts with it, as a comment written on the web may add text. */
 const opensWith = (comment, mark) => firstLine(comment).startsWith(mark);
 
-/** The newest mark, resumed or stopped, of someone who may write in the repository, or ''. */
+/** The newest mark, resumed, stopped or a stop order (ordered), of someone who may write in the repository, or ''. */
 function newestMark(comments) {
-  const marks = byTime(comments).filter(mayWrite).map(c => (opensWith(c, MARKS.resumed) ? 'resumed' : opensWith(c, MARKS.stopped) ? 'stopped' : '')).filter(Boolean);
+  const markOf = c => (opensWith(c, MARKS.resumed) ? 'resumed' : opensWith(c, MARKS.stopped) ? 'stopped' : opensWith(c, MARKS.stop) ? 'ordered' : '');
+  const marks = byTime(comments).filter(mayWrite).map(markOf).filter(Boolean);
   return marks.at(-1) ?? '';
 }
 
@@ -572,7 +574,9 @@ function mandate(issue, comments, login, since) {
 
 if (mode === 'closes') {
   const n = Number(commentsFile);
-  for (const pull of commentsOf(file)) if (closedIssues(readBody(pull.body ?? '')).includes(n)) console.log(pull.number);
+  const url = existsSync(process.argv[5] ?? '') ? JSON.parse(readFileSync(process.argv[5], 'utf8')).repository_url ?? '' : '';
+  const repo = /^https:\/\/api\.github\.com\/repos\/([\w.-]+\/[\w.-]+)$/.exec(url)?.[1] ?? '';
+  for (const pull of commentsOf(file)) if (closedIssues(readBody(pull.body ?? ''), repo).includes(n)) console.log(pull.number);
   process.exit(0);
 }
 
