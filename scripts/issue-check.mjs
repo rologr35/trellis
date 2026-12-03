@@ -15,17 +15,27 @@
 //   node issue-check.mjs follow-up <file> <body> <reopen>  judges the body of a follow-up and writes it,
 //                                       with the line of what reopens it when there is one
 //   node issue-check.mjs gates <json> <comments>   judges the files of the branch against the gates of the plan
+//   node issue-check.mjs since <json> <comments>   prints when the issue was last written: the created_at of
+//                                       its newest comment, or of the issue without comments
+//   node issue-check.mjs mark <json> <comments>    prints the newest mark of a person, resumed, stopped or
+//                                       ordered (a stop order), or nothing
+//   node issue-check.mjs closes <pulls> <n> <json>  prints the number of each pull request, one per
+//                                       line in the file, whose body closes #<n>, or names it in the
+//                                       repository of the repository_url of <json>
+//   node issue-check.mjs mandate <json> <comments> <login> <since>   prints whether a run still has the
+//                                       issue: stop: <why> (exit 1), amended and since: <iso>, or ok
 // The text is data: nothing in it is run.
 
 import {execFileSync} from 'node:child_process';
-import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {loadConfig} from '../lib/config.mjs';
+import {repoOfIssue} from '../lib/github.mjs';
 import {globToRegExp} from '../lib/glob.mjs';
 import {ISSUE, PR_SECTIONS, STOP, localeOf} from '../lib/locale.mjs';
 import {styleMisses} from '../lib/style.mjs';
-import {commentsOf, mayWrite, readBody, sectionOf as sectionNamed} from './issue-close.mjs';
+import {closedIssues, commentsOf, mayWrite, readBody, sectionOf as sectionNamed} from './issue-close.mjs';
 
 const [, , mode, file, commentsFile, reopen = ''] = process.argv;
 const config = loadConfig();
@@ -534,6 +544,45 @@ function refusal(reasons, branches) {
   return `**${done}**: ${has}\n\n**${missing}**: ${lacks}\n\n**${needs}**:\n\n${items.join('\n')}\n`;
 }
 
+/** The first lines of the comments a person writes to a run, or about it. */
+const MARKS = {stop: '<!-- trellis:stop -->', resumed: '<!-- trellis:resumed -->', stopped: STOP_MARK};
+
+const byTime = list => [...list].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+/** The raw first line of a comment, with \r\n read as \n: a mark inside a fence is not on it. */
+const firstLine = comment => (comment.body ?? '').replace(/\r\n/g, '\n').split('\n')[0];
+/** The mark a comment opens with: its first line starts with it, as a comment written on the web may add text. */
+const opensWith = (comment, mark) => firstLine(comment).startsWith(mark);
+
+/** The mark of someone who may write in the repository that holds the issue: ordered when a stop order
+ * (`<!-- trellis:stop -->`) came after the last resumed mark, which the run's own stopped mark does not
+ * undo; otherwise the newest, resumed or stopped; or ''. */
+function newestMark(comments) {
+  const markOf = c => (opensWith(c, MARKS.resumed) ? 'resumed' : opensWith(c, MARKS.stopped) ? 'stopped' : opensWith(c, MARKS.stop) ? 'ordered' : '');
+  const marks = byTime(comments).filter(mayWrite).map(markOf).filter(Boolean);
+  if (marks.slice(marks.lastIndexOf('resumed') + 1).includes('ordered')) return 'ordered';
+  return marks.filter(m => m !== 'ordered').at(-1) ?? '';
+}
+
+/** Whether a run still has the issue, in the order of the contract: [answer, exit status]. */
+function mandate(issue, comments, login, since) {
+  const after = byTime(comments).filter(c => mayWrite(c) && Date.parse(c.created_at) > since);
+  if (issue.state !== 'open') return [`stop: ${issue.state ?? 'not open'}`, 1];
+  if (after.some(c => opensWith(c, MARKS.stop))) return ['stop: ordered', 1];
+  const label = config.get('autonomy.runLabel');
+  if (label && !(issue.labels ?? []).some(l => l.name.toLowerCase() === label.toLowerCase())) return [`stop: label ${label} removed`, 1];
+  const assignees = (issue.assignees ?? []).map(a => a.login.toLowerCase());
+  if (assignees.length !== 1 || assignees[0] !== login.toLowerCase()) return ['stop: assignee changed', 1];
+  const amended = after.filter(c => amendmentOf(c)).at(-1);
+  return amended ? [`amended\nsince: ${amended.created_at}`, 0] : ['ok', 0];
+}
+
+if (mode === 'closes') {
+  const n = Number(commentsFile);
+  const repo = existsSync(process.argv[5] ?? '') ? repoOfIssue(JSON.parse(readFileSync(process.argv[5], 'utf8'))) : '';
+  for (const pull of commentsOf(file)) if (closedIssues(readBody(pull.body ?? ''), repo).includes(n)) console.log(pull.number);
+  process.exit(0);
+}
+
 const text = readFileSync(file, 'utf8');
 if (mode === 'body') process.exitCode = report(judge(parse(text), linesOf(text)));
 if (mode === 'class') console.log(parse(text).complexity);
@@ -557,6 +606,22 @@ if (!['body', 'class', 'stop', 'refusal', 'follow-up'].includes(mode)) {
   if (mode === 'attended') for (const line of attended(plan)) console.log(line);
   if (mode === 'gates') process.exitCode = report(judgeBranch(plan), 'issue gates');
   if (mode === 'issue-class') console.log(plan.complexity);
+  if (mode === 'since') {
+    const comments = byTime(commentsOf(commentsFile));
+    console.log(comments.at(-1)?.created_at ?? JSON.parse(text).created_at);
+  }
+  if (mode === 'mark') console.log(newestMark(commentsOf(commentsFile)));
+  if (mode === 'mandate') {
+    let answer = 'stop: the issue could not be judged';
+    let status = 2;
+    try {
+      [answer, status] = mandate(JSON.parse(text), commentsOf(commentsFile), process.argv[5], Date.parse(process.argv[6]));
+    } catch (error) {
+      console.error(`issue mandate: ${error.message}`);
+    }
+    console.log(answer);
+    process.exitCode = status;
+  }
   if (mode === 'print') console.log(render(plan));
   if (mode === 'deps') {
     const {refs, tags, texts} = dependencies(plan);

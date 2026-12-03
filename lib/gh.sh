@@ -35,7 +35,16 @@
 # only when the status is 0. The result of each lookup is kept for the run: a token per account, and
 # the account of step 3 per repository.
 #
+# GH_OFFLINE, set to a folder by the script after it sources this file (never inherited: sourcing it
+# unsets it), is a session without gh (a cloud session, whose GitHub is its own tool):
+# gh_api, gh_label and gh_user ask nothing of GitHub. A read is answered from the files of the folder and
+# a write is appended to <folder>/writes.jsonl, for the session to make in that order
+# (lib/gh-offline.mjs). What the folder cannot answer (a file or a field missing, another endpoint) is
+# said and exits the script with 2: a script that sets GH_OFFLINE calls these outside a subshell.
+#
 # Works with bash 3.2.
+
+unset GH_OFFLINE
 
 command -v tc_get >/dev/null 2>&1 || . "$(dirname "${BASH_SOURCE[0]}")/config.sh"
 
@@ -123,6 +132,11 @@ gh_repo() {
 gh_api() {
   local dir="$1" hint="$2" endpoint="$3"
   shift 3
+  if [ -n "${GH_OFFLINE:-}" ]; then
+    [ -z "$hint" ] || gh_offline "$dir" "repos/$hint"
+    gh_offline "$dir" "$endpoint" "$@"
+    return
+  fi
   if ! gh_repo "$dir" "$hint"; then
     GH_AS_OUT=''
     GH_AS_ERR="$hint names no repository"
@@ -145,9 +159,36 @@ gh_search() {
 # gh_label <dir> <hint or ''> <name> <colour> <description>: makes sure the repository has the label.
 # GitHub compares the names of labels without case.
 gh_label() {
+  if [ -n "${GH_OFFLINE:-}" ]; then
+    gh_offline "$1" --label "$3" "$4" "$5"
+    return
+  fi
   gh_api "$1" "$2" 'labels?per_page=100' --paginate --jq '.[].name' || return 1
   printf '%s\n' "$GH_AS_OUT" | grep -qix -- "$3" && return 0
   gh_api "$1" "$2" labels -f "name=$3" -f "color=$4" -f "description=$5"
+}
+
+# gh_user <dir>: the login of the account a call in <dir> asks as, in GH_AS_OUT.
+gh_user() {
+  if [ -n "${GH_OFFLINE:-}" ]; then
+    gh_offline "$1" user --jq .login
+    return
+  fi
+  gh_repo "$1" '' || true
+  gh_as_owner "$1" "$(gh_owner "$1" '')" api user ${GH_REPO_HOST:+--hostname "$GH_REPO_HOST"} --jq .login
+}
+
+# gh_offline <dir> <endpoint or --label> [<arguments>]: the call answered by the folder of GH_OFFLINE.
+gh_offline() {
+  local dir="$1" lib status
+  shift
+  lib="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  GH_AS_ACCOUNT="the folder $GH_OFFLINE"
+  GH_AS_ERR=''
+  GH_AS_OUT="$(cd "$dir" 2>/dev/null && node "$lib/gh-offline.mjs" "$GH_OFFLINE" "$@")"
+  status=$?
+  [ "$status" -ne 2 ] || exit 2
+  return "$status"
 }
 
 # gh_cached <cache> <key>: the value of the record of <key>, in GH_HIT. Returns 1 without one.
