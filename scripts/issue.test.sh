@@ -1170,9 +1170,15 @@ facts 41 'i.assignees = [{login: "rologr35"}, {login: "other"}]'
 tl_eq 'and one more beside it' 'stop: assignee changed' "$(mandate_of >/dev/null; out)"
 facts 41 'i.assignees = [{login: "RoloGR35"}]'
 tl_eq 'the case of the login does not count' '0' "$(mandate_of)"
+facts 41 'i.state = "closed"'
+tl_eq 'a closed issue' '1' "$(mandate_of)"
+tl_eq '  is a stop' 'stop: closed' "$(out)"
+facts 41 'i.state = "open"'
 issue_json 41 "$TL_TMP/good.md" COLLABORATOR "$TL_TMP/amend.md"; mine
 tl_eq 'an amendment after the claim' '0' "$(mandate_of)"
-tl_eq '  says amended' 'amended' "$(out)"
+tl_eq '  says amended' 'amended' "$(out | head -n 1)"
+tl_eq '  and the next since, the time of the amendment' 'since: 2026-01-02T00:00:00Z' "$(out | sed -n 2p)"
+tl_eq '  which, passed, is ok' 'ok' "$(status_of mandate 41 --as rologr35 --since 2026-01-02T00:00:00Z >/dev/null; out)"
 tl_eq '  before it, ok' 'ok' "$(status_of mandate 41 --as rologr35 --since 2026-01-05T00:00:00Z >/dev/null; out)"
 issue_json 41 "$TL_TMP/good.md" NONE "$TL_TMP/amend.md"; mine
 tl_eq '  of an outsider, ok' 'ok' "$(mandate_of >/dev/null; out)"
@@ -1256,6 +1262,13 @@ tl_eq '  its assignment in writes.jsonl, with the repository of repository_url a
 tl_has '  does not ask origin for branches, which it says' 'offline: not checked: branches' "$(out)"
 tl_has '  which it says' 'writes.jsonl' "$(out)"
 tl_has '  with since' 'since: 2026-01-01T00:00:00Z' "$(out)"
+tl_eq '  on the line before the assignment' 'since: 2026-01-01T00:00:00Z' "$(out | grep -B1 'is assigned to' | head -n 1)"
+tl_eq 'a folder that already holds writes.jsonl' '2' "$(status_of claim 43 --offline "$off")"
+tl_has '  is refused' 'each command takes a fresh folder' "$(out)"
+tl_eq '  and its writes stay as they were' '1' "$(jsonl | wc -l | tr -d ' ')"
+rm -f "$GH_FIXTURES"/calls.log "$GH_FIXTURES"/writes.log
+tl_eq 'GH_OFFLINE inherited, without --offline' '0' "$(GH_OFFLINE="$off" status_of check 43)"
+tl_has '  asks GitHub' 'issues/43' "$(calls)"
 offline_of 43
 printf '[{"number": 8, "body": "Closes #43"}]' > "$off/pulls.json"
 tl_eq 'an open pull request that closes it' '1' "$(status_of claim 43 --offline "$off")"
@@ -1309,6 +1322,9 @@ tl_has '  prints the issue it would create' 'Title: fix: the thing' "$(out)"
 tl_has '  with its body' 'What was seen.' "$(out)"
 tl_eq '  asks GitHub nothing' '' "$(calls)"
 tl_eq '  and writes nothing' '' "$(jsonl)"
+tl_eq 'follow-up offline with an old --checked' '1' "$(status_of follow-up --title 'fix: the thing' --body-file "$TL_TMP/seen.md" --search 'the thing' --checked 0000000000000000000000000000000000000000 --offline "$off")"
+tl_has '  is refused as online' 'the head of origin/develop is' "$(out)"
+tl_lacks '  and prints no issue' 'Title: fix: the thing' "$(out)"
 git config -f trellis.config --remove-section autonomy
 issue_json 45 "$TL_TMP/good.md" OWNER "$TL_TMP/order.md"
 facts 45 'i.assignees = [{login: "rologr35"}]'

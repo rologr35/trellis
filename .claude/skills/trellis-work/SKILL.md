@@ -13,7 +13,7 @@ A run never merges, never marks its own plan as changed and never answers for a 
 2. Write the file of the stop, with **Done** (what the branch holds), **Missing** (the steps left) and **Needs** (what a person gives), `none` in one with nothing. Their names are the ones of `trellis config get project.locale` (es: **Hecho**, **Falta**, **Necesita**, `nada`).
 3. `trellis issue stop <n> --body-file <file>`, and end.
 
-Without `gh`, each `trellis issue` takes `--offline <dir>` (`mktemp -d`): with its GitHub tool the session saves there what the command reads, and makes after it the writes of `<dir>/writes.jsonl`, as the head of trellis's `lib/gh-offline.mjs` says. A write that fails, or whose precondition fails, is a stop.
+Without `gh` (no `command -v gh`, or GraphQL and REST refused), each `trellis issue` takes `--offline <dir>`, a fresh `mktemp -d`: with its GitHub tool the session saves there `issue.json`, `comments.json`, `user.json` and `pulls.json`, and makes after it the writes of `<dir>/writes.jsonl` (format: the head of trellis's `lib/gh-offline.mjs`). A write that fails, or whose precondition fails, is a stop.
 
 ## 1. Claim
 
@@ -24,7 +24,7 @@ trellis worktree add <n> <slug>  # or what `trellis config get git.worktreeAdd` 
 
 A refusal ends the run, and is said. An unattended claim already wrote the stop it needed; a worktree that fails after it is a stop.
 
-Unattended, the claim prints `since: <iso>`; after it, before the first edit and before the draft, `trellis issue mandate <n> --as <login of user> --since <iso>`. `stop: <why>` or exit 2 is a stop. `amended`: `trellis issue check <n> --print` again, and a `Gates:` line that names a gate is a stop.
+Unattended, the claim prints `since: <iso>`; after it, before the first edit and the draft, `trellis issue mandate <n> --as <login of user> --since <iso>`. `stop: <why>` or exit 2 is a stop. `amended`: `trellis issue check <n> --print` again, a `Gates:` line naming a gate is a stop; its `since:` is the next `--since`.
 
 To go on with an issue this account left, or a stopped one, both take `--resume`. A person's `--resume` writes `<!-- trellis:resumed -->`, which a run fired while their pull request is open refuses. The work starts from the branch and the last comment of the issue whose first line is `<!-- trellis:stopped -->`, when an owner, a member or a collaborator wrote it. A stopped issue without a branch on origin takes the worktree without `--resume`, and a worktree of its branch already on this machine (`git worktree list`) is entered as it is. What its **Needs** asked is checked first: without it the run stops.
 

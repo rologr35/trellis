@@ -22,7 +22,7 @@
 //   node issue-check.mjs closes <pulls> <n>        prints the number of each pull request, one per line in
 //                                       the file, whose body closes #<n>
 //   node issue-check.mjs mandate <json> <comments> <login> <since>   prints whether a run still has the
-//                                       issue: stop: <why> (exit 1), amended or ok
+//                                       issue: stop: <why> (exit 1), amended and since: <iso>, or ok
 // The text is data: nothing in it is run.
 
 import {execFileSync} from 'node:child_process';
@@ -560,12 +560,14 @@ function newestMark(comments) {
 /** Whether a run still has the issue, in the order of the contract: [answer, exit status]. */
 function mandate(issue, comments, login, since) {
   const after = byTime(comments).filter(c => mayWrite(c) && Date.parse(c.created_at) > since);
+  if (issue.state !== 'open') return [`stop: ${issue.state ?? 'not open'}`, 1];
   if (after.some(c => opensWith(c, MARKS.stop))) return ['stop: ordered', 1];
   const label = config.get('autonomy.runLabel');
   if (label && !(issue.labels ?? []).some(l => l.name.toLowerCase() === label.toLowerCase())) return [`stop: label ${label} removed`, 1];
   const assignees = (issue.assignees ?? []).map(a => a.login.toLowerCase());
   if (assignees.length !== 1 || assignees[0] !== login.toLowerCase()) return ['stop: assignee changed', 1];
-  return after.some(c => amendmentOf(c)) ? ['amended', 0] : ['ok', 0];
+  const amended = after.filter(c => amendmentOf(c)).at(-1);
+  return amended ? [`amended\nsince: ${amended.created_at}`, 0] : ['ok', 0];
 }
 
 if (mode === 'closes') {

@@ -68,8 +68,9 @@
 # ends in a pull request. A plan it refuses, for that or for the check, is stopped with the reasons. What is taken is not, nor
 # a plan whose dependency could not be read.
 #
-# The claim prints `since: <iso>` after its assignment: the created_at of the newest comment of the issue
-# it read, or of the issue without comments, which `mandate --since` takes. --resume without --unattended
+# The claim prints `since: <iso>` on the line before `issue claim: #<n> is assigned to <login>`: the
+# created_at of the newest comment of the issue its check judged, or of the issue without comments, which
+# `mandate --since` takes. --resume without --unattended
 # writes, after the refusals and before the assignment, a comment whose first line is
 # `<!-- trellis:resumed -->`, with the page of the session (CLAUDE_CODE_REMOTE_SESSION_ID) on the next
 # line in a cloud session. --unattended --resume refuses an issue whose newest mark of an owner, a member
@@ -77,10 +78,12 @@
 # person has it.
 #
 # The mandate, judged from the issue and its comments, in this order, of the comments created after
-# --since by an owner, a member or a collaborator: one whose raw first line is `<!-- trellis:stop -->`
-# prints `stop: ordered`; the label autonomy.runLabel, when set, absent prints `stop: label <name>
-# removed`; assignees other than <login> alone print `stop: assignee changed`; each exits 1. An amendment
-# prints `amended`, and otherwise `ok`, exit 0. An issue it cannot read exits 2.
+# --since by an owner, a member or a collaborator: an issue not open prints `stop: <state>`; one whose
+# raw first line (\r\n read as \n) starts with `<!-- trellis:stop -->` prints `stop: ordered`; the label
+# autonomy.runLabel, when set, absent prints `stop: label <name> removed`; assignees other than <login>
+# alone (case ignored) print `stop: assignee changed`; each exits 1. An amendment prints `amended` and
+# `since: <its created_at>`, the next --since, and otherwise `ok`, exit 0. An issue it cannot read
+# exits 2. An offline folder that already holds writes.jsonl exits 2: each command takes a fresh one.
 #
 # The stop is one comment, whose first line is a fixed mark, with the sections Done, Missing and Needs of
 # the file, none of them empty (`none` counts), and the label stopped, created when the repository lacks
@@ -348,11 +351,13 @@ write_stop() {
   ensure_label stopped 5319E7 'Stopped: its last stop says what it needs' \
     && issue_write 'the label' "$1" "issues/$1/labels" -f 'labels[]=stopped' \
     && issue_write 'the comment' "$1" "issues/$1/comments" -F "body=@$ISSUE_TMP/stop" --jq .html_url || return 1
-  printf 'issue %s: #%s is stopped: %s\n' "$action" "$1" "${GH_AS_OUT:-$(queued)}"
+  printf 'issue %s: #%s is stopped: %s\n' "$action" "$1" "$(answered)"
 }
 
 # What an offline write says in place of the URL GitHub would answer.
 queued() { printf 'the session makes the writes of %s/writes.jsonl' "$GH_OFFLINE"; }
+# The answer of the last write: GitHub's, or offline, where it went.
+answered() { if [ -n "${GH_OFFLINE:-}" ]; then queued; else printf '%s' "$GH_AS_OUT"; fi; }
 
 # The page of a cloud session, from its id (cse_<id>), or nothing.
 session_page() {
@@ -489,8 +494,8 @@ claim_issue() {
   if [ "$ISSUE_STOPPED" = true ]; then
     issue_write 'taking the label stopped off' "$n" "issues/$n/labels/stopped" -X DELETE || return 1
   fi
-  printf 'since: %s\n' "$since"
   [ -z "${GH_OFFLINE:-}" ] || printf 'issue claim: offline, %s\n' "$(queued)"
+  printf 'since: %s\n' "$since"
   printf 'issue claim: #%s is assigned to %s\n' "$n" "$ISSUE_ME"
   [ -z "$branches" ] || printf 'issue claim: its branch on origin: %s (%s %s <slug> --resume)\n' "$branches" "$(tc_get git.worktreeAdd)" "$n"
 }
@@ -563,7 +568,7 @@ post_issue() {
     printf 'issue: it could not be created as %s: %s\n' "$GH_AS_ACCOUNT" "${GH_AS_ERR:-gh failed}" >&2
     return 1
   fi
-  printf '%s\n' "${GH_AS_OUT:-$(queued)}"
+  printf '%s\n' "$(answered)"
 }
 
 refuse_follow_up() {
@@ -610,20 +615,19 @@ follow_up() {
   private_names --text "$title" --file "$ISSUE_TMP/follow-up" || return 1
   label=follow-up
   [ -z "$reopen" ] || label=deferred
-  if [ -n "${GH_OFFLINE:-}" ]; then
-    printf 'offline: not checked: duplicates, the search of the backlog for "%s"\n' "$words"
-    printf '\nNothing is created offline. The issue it would create:\n\n'
-    printf 'Title: %s\nLabel: %s\n\n' "$title" "$label"
-    cat "$ISSUE_TMP/follow-up"
-    return 2
-  fi
-
   branch="$(tc_get git.integrationBranch)"
   fetch_now || { refuse_follow_up "origin/$branch could not be fetched"; return 1; }
   head="$(git rev-parse --verify --quiet "refs/remotes/origin/$branch")" || { refuse_follow_up "there is no origin/$branch"; return 1; }
   if [ "$checked" != "$head" ]; then
     refuse_follow_up "--checked is $checked and the head of origin/$branch is $head: look for the problem there, and name that sha"
     return 1
+  fi
+  if [ -n "${GH_OFFLINE:-}" ]; then
+    printf 'offline: not checked: duplicates, the search of the backlog for "%s"\n' "$words"
+    printf '\nNothing is created offline. The issue it would create:\n\n'
+    printf 'Title: %s\nLabel: %s\n\n' "$title" "$label"
+    cat "$ISSUE_TMP/follow-up"
+    return 2
   fi
 
   if ! gh_search . '' "$words"; then
@@ -711,7 +715,8 @@ close_issues() {
 [ $# -gt 0 ] || usage
 action="$1"
 shift
-# --offline <dir>, wherever it is, for the commands that take it.
+# --offline <dir>, wherever it is, for the commands that take it. GH_OFFLINE comes from it alone.
+unset GH_OFFLINE
 offline=''
 set_offline=false
 kept=()
@@ -735,8 +740,11 @@ if [ -n "$offline" ]; then
     printf 'issue: --offline %s is not a folder\n' "$offline" >&2
     exit 2
   fi
+  if [ -e "$offline/writes.jsonl" ]; then
+    printf 'issue: --offline %s already holds writes.jsonl: each command takes a fresh folder\n' "$offline" >&2
+    exit 2
+  fi
   GH_OFFLINE="$(cd "$offline" && pwd)"
-  export GH_OFFLINE
 fi
 case "$action" in
   check)
