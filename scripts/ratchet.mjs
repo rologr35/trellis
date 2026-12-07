@@ -294,6 +294,11 @@ if (configWas !== null) {
   if (droppedPreCommit.length > 0) {
     add(`trellis.config: command.preCommit drops ${droppedPreCommit.join(', ')}`, 'what the pre-commit ran of the project no longer runs', 'keep the command, or name another');
   }
+  for (const name of oldConfig.all('command.preCommit').filter(name => name && preCommit.has(name))) {
+    if (newConfig.get(`command.${name}.run`) !== oldConfig.get(`command.${name}.run`)) {
+      add(`trellis.config: changes the run of command.preCommit ${name}`, 'what the pre-commit checks of the project may check less', 'keep the run; a new check is a new name');
+    }
+  }
   for (const key of ['command.pullRequestCheck', 'command.issueCheck', 'command.commitCheck']) {
     if (oldConfig.get(key) && !newConfig.get(key)) {
       add(`trellis.config: ${key} goes`, 'what the project checks of its own is no longer checked', 'keep the check, or name another');

@@ -75,14 +75,19 @@ tl_lacks 'the one of the template reads both' 'does not read' "$(out)"
 printf '# x\n\nThe x no longer runs.\n' > CLAUDE.md
 count="$(node "$TRELLIS_ROOT/hygiene/hygiene.mjs" | sed -n 's/^hygiene: \([0-9]*\) finding(s)$/\1/p')"
 doctor > /dev/null
-tl_has 'hooks.hygiene = off is a warning with the count of hygiene' "warn  hooks.hygiene = off: the pre-commit leaves out trellis hygiene, which has ${count:-none} finding(s)" "$(out)"
+tl_has 'hooks.hygiene = off is a warning with the count of hygiene' "warn  hooks.hygiene = off: the pre-commit leaves out trellis hygiene, which has $count finding(s)" "$(out)"
+tl_eq '  a count hygiene printed' 'yes' "$(case "$count" in ''|*[!0-9]*) echo no ;; *) echo yes ;; esac)"
 rm CLAUDE.md
 git config -f trellis.config --unset hooks.hygiene
 doctor > /dev/null
 tl_lacks '  and staged is not' 'hooks.hygiene' "$(out)"
+printf '#!/bin/sh\n' > .githooks/pre-push
+git config -f trellis.config git.integrationBranch dev
+doctor > /dev/null
+tl_lacks 'git.protected of the defaults is not a stale pre-push' 'pre-push does not read' "$(out)"
+git config -f trellis.config --unset git.integrationBranch
 git config -f trellis.config --add git.protected main
 git config -f trellis.config --add git.protected staging
-printf '#!/bin/sh\n' > .githooks/pre-push
 doctor > /dev/null
 tl_has 'a pre-push that does not read git.protected is a warning' 'warn  .githooks/pre-push does not read git.protected' "$(out)"
 cp "$TRELLIS_ROOT/templates/githooks/pre-push" .githooks/

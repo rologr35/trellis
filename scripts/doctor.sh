@@ -296,15 +296,17 @@ stale_hook() {
 [ "$(tc_get hooks.hygiene)" != off ] || stale_hook pre-commit hooks.hygiene
 integration_branch="$(tc_get git.integrationBranch)"
 release_branch="$(tc_get git.releaseBranch)"
-if tc_all git.protected | grep -qvxF -e "$integration_branch" -e "$release_branch" -e ''; then
+if git config -f "$(tc_config_file)" --get-all git.protected 2>/dev/null |
+  grep -qvxF -e "$integration_branch" -e "$release_branch" -e ''; then
   stale_hook pre-push git.protected
 fi
 if [ "$(tc_get hooks.hygiene)" = off ]; then
   if ! command -v node >/dev/null 2>&1; then
     warn 'hooks.hygiene = off: the pre-commit leaves out trellis hygiene (node not found to count its findings)'
   else
-    findings="$(cd "$top" && node "$TRELLIS_ROOT/hygiene/hygiene.mjs" 2>/dev/null | sed -n 's/^hygiene: \([0-9][0-9]*\) finding(s)$/\1/p')"
-    warn "hooks.hygiene = off: the pre-commit leaves out trellis hygiene, which has ${findings:-0} finding(s); back to staged when they are fixed"
+    findings="$(cd "$top" && node "$TRELLIS_ROOT/hygiene/hygiene.mjs" 2>/dev/null |
+      sed -n -e 's/^hygiene: ok$/0/p' -e 's/^hygiene: \([0-9][0-9]*\) finding(s)$/\1/p')"
+    warn "hooks.hygiene = off: the pre-commit leaves out trellis hygiene, which has ${findings:-an unknown number of} finding(s) (${findings:+back to staged when they are fixed}${findings:-trellis hygiene did not finish: run it})"
   fi
 fi
 

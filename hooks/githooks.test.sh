@@ -40,8 +40,15 @@ tl_eq 'a narrative line in a CLAUDE.md is refused by the hygiene' '1' "$(commit 
 tl_has 'and named' 'narrates history' "$(cat "$TL_TMP/out.txt")"
 cp trellis.config "$TL_TMP/good.config"
 git config -f trellis.config hooks.hygiene off
-tl_eq 'with hooks.hygiene = off it passes' '0' "$(commit -m 'docs: app (#1)')"
+tl_eq 'hooks.hygiene = off left unstaged still runs the hygiene' '1' "$(commit -m 'docs: app (#1)')"
+tl_has '  of the staged config' 'narrates history' "$(cat "$TL_TMP/out.txt")"
+git add trellis.config
+tl_eq 'staged, the ratchet asks for the setback' '1' "$(commit -m 'docs: app (#1)')"
+git config branch.1-setup.ratchet-loosened true
+tl_eq 'with it confirmed it passes' '0' "$(commit -m 'docs: app (#1)')"
+git config --unset branch.1-setup.ratchet-loosened
 cp "$TL_TMP/good.config" trellis.config
+git add trellis.config
 git rm -q -r app && git commit -q --no-verify -m 'docs: no app (#1)'
 
 printf 'v\n' > v.txt && git add v.txt
@@ -49,16 +56,25 @@ git config -f trellis.config command.preCommit first
 git config -f trellis.config --add command.preCommit second
 git config -f trellis.config command.first.run 'echo first > "$PWD/order.txt"'
 git config -f trellis.config command.second.run 'echo second >> order.txt; exit 3'
+git add trellis.config
 tl_eq 'a command.preCommit that fails refuses the commit' '1' "$(commit -m 'chore: v (#1)')"
 tl_has '  naming it' 'command.preCommit second failed' "$(cat "$TL_TMP/out.txt")"
 tl_eq '  after the ones before it, in order, from the top level' 'first second' "$(tr '\n' ' ' < order.txt | sed 's/ $//')"
+git config -f trellis.config --unset-all command.preCommit
+tl_eq 'one dropped from the config but not from the stage still runs' '1' "$(commit -m 'chore: v (#1)')"
+git add trellis.config
+git config -f trellis.config command.preCommit first
+git config -f trellis.config --add command.preCommit second
 git config -f trellis.config --unset command.second.run
+git add trellis.config
 tl_eq 'one without run refuses it' '1' "$(commit -m 'chore: v (#1)')"
 tl_has '  and says so' 'has no [command "second"] run' "$(cat "$TL_TMP/out.txt")"
 git config -f trellis.config command.second.run 'true'
+git add trellis.config
 tl_eq 'one that passes lets it through' '0' "$(commit -m 'chore: v (#1)')"
 rm -f order.txt
 cp "$TL_TMP/good.config" trellis.config
+git add trellis.config && git commit -q --no-verify -m 'chore: config (#1)'
 
 cp trellis.config "$TL_TMP/good.config"
 printf '[git\n' > trellis.config

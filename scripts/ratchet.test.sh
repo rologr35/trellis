@@ -291,6 +291,12 @@ tl_eq 'one more passes' '0' "$(to own other third)"
 tl_eq 'a name that goes is refused' '1' "$(to own)"
 tl_has '  naming it' 'command.preCommit drops other' "$(cat "$OUT")"
 tl_eq 'all of them going too' '1' "$(to)"
+git config -f trellis.config command.own.run 'npm run lint'
+from command.preCommit own
+key=command.own.run
+tl_eq 'the run of one it names changed is refused' '1' "$(to true)"
+tl_has '  naming it' 'changes the run of command.preCommit own' "$(cat "$OUT")"
+git config -f trellis.config --unset command.own.run
 from command.preCommit
 for name in pullRequestCheck issueCheck commitCheck; do
   from "command.$name"
