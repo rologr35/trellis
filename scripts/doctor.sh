@@ -24,7 +24,7 @@
 # repository of trellis, which runs from its own tree, the plugin not installed; Claude Code older than the minimum; node missing while hooks are active;
 # ANTHROPIC_API_KEY exported (the subscription stops being used and every token is billed as API
 # usage, silently, so it is a FAIL and not a warning); a branch that is neither the integration
-# branch, the release branch nor an issue branch; a [command] secretScan configured and missing;
+# branch, the release branch, a git.protected branch nor an issue branch; a [command] secretScan configured and missing;
 # a [toolchain] envFile missing; with tracker.kind = github, a `gh auth status` that fails (it fails when
 # any account of gh has a problem, not only the active one, and offline).
 # warn: a rung with pr = true that no file under .github/workflows/ runs (it holds the command's
@@ -398,10 +398,12 @@ if [ -z "$branch" ]; then
   fail 'detached HEAD'
 elif [ "$branch" = "$integration" ] || [ "$branch" = "$release" ]; then
   ok "branch $branch"
+elif tc_all git.protected | grep -qxF -- "$branch"; then
+  ok "branch $branch (protected)"
 elif [[ "$branch" =~ $issue_regex ]]; then
   ok "branch $branch (issue branch)"
 else
-  fail "branch $branch is neither $integration, $release nor an issue branch ($issue_regex)"
+  fail "branch $branch is neither $integration, $release, a git.protected branch nor an issue branch ($issue_regex)"
 fi
 
 dirty_count="$(git status --porcelain -uall 2>/dev/null | grep -c '')"

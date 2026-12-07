@@ -439,6 +439,14 @@ printf '\nbranch\n'
 
 git switch -q -c feature/x
 tl_eq 'a branch out of the shapes fails' '1' "$(doctor)"
+git switch -q -c staging
+tl_eq 'a branch of no shape fails' '1' "$(doctor)"
+git config -f trellis.config --add git.protected main
+git config -f trellis.config --add git.protected staging
+tl_eq 'a git.protected branch passes' '0' "$(doctor)"
+tl_has '  and is named so' 'ok    branch staging (protected)' "$(out)"
+git config -f trellis.config --unset-all git.protected
+git switch -q feature/x
 git switch -q -c 3-thing
 tl_eq 'an issue branch passes' '0' "$(doctor)"
 tl_has 'a branch never pushed is a warning' 'warn  branch 3-thing is not on origin (nothing of it is pushed)' "$(out)"

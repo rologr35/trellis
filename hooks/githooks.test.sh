@@ -79,6 +79,14 @@ tl_eq 'an issue branch is pushed' '0' "$(push 1-setup)"
 git branch feature/x
 tl_eq 'a branch out of git.issueBranch is refused' '1' "$(push feature/x)"
 tl_eq 'the release branch is a person'"'"'s to push' '0' "$(push main)"
+git branch staging
+tl_eq 'a branch that is not protected nor an issue branch is refused' '1' "$(push staging)"
+cp trellis.config "$TL_TMP/good.config"
+git config -f trellis.config --add git.protected main
+git config -f trellis.config --add git.protected staging
+tl_eq 'every git.protected branch is a person'"'"'s to push' '0' "$(push staging)"
+tl_eq '  and the others are still judged' '1' "$(push feature/x)"
+cp "$TL_TMP/good.config" trellis.config
 
 printf '\na public project\n'
 list="$HOME/.config/trellis/private-names"
