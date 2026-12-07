@@ -297,6 +297,10 @@ key=command.own.run
 tl_eq 'the run of one it names changed is refused' '1' "$(to true)"
 tl_has '  naming it' 'changes the run of command.preCommit own' "$(cat "$OUT")"
 git config -f trellis.config --unset command.own.run
+from command.preCommit own
+key=command.own.run
+tl_eq 'a run where there was none passes' '0' "$(to 'npm run lint')"
+git config -f trellis.config --unset command.own.run
 from command.preCommit
 for name in pullRequestCheck issueCheck commitCheck; do
   from "command.$name"

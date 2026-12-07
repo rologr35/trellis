@@ -62,6 +62,7 @@ tl_has '  naming it' 'command.preCommit second failed' "$(cat "$TL_TMP/out.txt")
 tl_eq '  after the ones before it, in order, from the top level' 'first second' "$(tr '\n' ' ' < order.txt | sed 's/ $//')"
 git config -f trellis.config --unset-all command.preCommit
 tl_eq 'one dropped from the config but not from the stage still runs' '1' "$(commit -m 'chore: v (#1)')"
+tl_has '  the staged one' 'command.preCommit second failed' "$(cat "$TL_TMP/out.txt")"
 git add trellis.config
 git config -f trellis.config command.preCommit first
 git config -f trellis.config --add command.preCommit second
@@ -72,6 +73,12 @@ tl_has '  and says so' 'has no [command "second"] run' "$(cat "$TL_TMP/out.txt")
 git config -f trellis.config command.second.run 'true'
 git add trellis.config
 tl_eq 'one that passes lets it through' '0' "$(commit -m 'chore: v (#1)')"
+cp trellis.config "$TL_TMP/override.config"
+git config -f "$TL_TMP/override.config" --replace-all command.preCommit first
+git config -f "$TL_TMP/override.config" command.first.run 'echo override > "$PWD/order.txt"'
+rm -f order.txt && printf 'o\n' > o.txt && git add o.txt
+rc="$(TRELLIS_CONFIG="$TL_TMP/override.config" commit -m 'chore: v (#1)')"
+tl_eq 'TRELLIS_CONFIG set is the config of every key' '0 override' "$rc $(cat order.txt 2>/dev/null)"
 rm -f order.txt
 cp "$TL_TMP/good.config" trellis.config
 git add trellis.config && git commit -q --no-verify -m 'chore: config (#1)'

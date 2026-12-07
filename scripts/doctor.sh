@@ -287,17 +287,17 @@ else
 fi
 
 # A hook of git.hooksPath older than a key the config sets: `trellis update` does not rewrite them.
+# stale_hook <hook> <key> [<marker>]: the hook lacks the key, or the marker of how it reads it.
 stale_hook() {
   [ -f "$top/$hooks_expected/$1" ] || return 0
-  grep -qF "$2" "$top/$hooks_expected/$1" ||
-    warn "$hooks_expected/$1 does not read $2: take it again from templates/githooks/"
+  grep -qF "$2" "$top/$hooks_expected/$1" && { [ -z "${3:-}" ] || grep -qF "$3" "$top/$hooks_expected/$1"; } ||
+    warn "$hooks_expected/$1 does not read $2${3:+ from the staged config}: take it again from templates/githooks/"
 }
-[ -z "$(tc_all command.preCommit)" ] || stale_hook pre-commit command.preCommit
-[ "$(tc_get hooks.hygiene)" != off ] || stale_hook pre-commit hooks.hygiene
+[ -z "$(tc_all command.preCommit)" ] || stale_hook pre-commit command.preCommit 'git show :trellis.config'
+[ "$(tc_get hooks.hygiene)" != off ] || stale_hook pre-commit hooks.hygiene 'git show :trellis.config'
 integration_branch="$(tc_get git.integrationBranch)"
 release_branch="$(tc_get git.releaseBranch)"
-if git config -f "$(tc_config_file)" --get-all git.protected 2>/dev/null |
-  grep -qvxF -e "$integration_branch" -e "$release_branch" -e ''; then
+if tc_written git.protected | grep -qvxF -e "$integration_branch" -e "$release_branch" -e ''; then
   stale_hook pre-push git.protected
 fi
 if [ "$(tc_get hooks.hygiene)" = off ]; then
@@ -306,7 +306,11 @@ if [ "$(tc_get hooks.hygiene)" = off ]; then
   else
     findings="$(cd "$top" && node "$TRELLIS_ROOT/hygiene/hygiene.mjs" 2>/dev/null |
       sed -n -e 's/^hygiene: ok$/0/p' -e 's/^hygiene: \([0-9][0-9]*\) finding(s)$/\1/p')"
-    warn "hooks.hygiene = off: the pre-commit leaves out trellis hygiene, which has ${findings:-an unknown number of} finding(s) (${findings:+back to staged when they are fixed}${findings:-trellis hygiene did not finish: run it})"
+    case "$findings" in
+      0) warn 'hooks.hygiene = off: trellis hygiene has no findings: set it back to staged' ;;
+      '') warn 'hooks.hygiene = off: the pre-commit leaves out trellis hygiene, which did not finish here: run it' ;;
+      *) warn "hooks.hygiene = off: the pre-commit leaves out trellis hygiene, which has $findings finding(s); back to staged when they are fixed" ;;
+    esac
   fi
 fi
 

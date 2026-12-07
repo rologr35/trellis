@@ -16,7 +16,8 @@
 #     nonzero exit refuses the commit with the name of the command. It is code of the project, and it
 #     sees the working tree, unstaged changes included, not only what the commit records.
 # hooks.hygiene and command.preCommit are read from the staged trellis.config, the one the ratchet
-# judges: an unstaged edit of the config does not turn a check off.
+# judges, so an unstaged edit of the config does not turn either off; with TRELLIS_CONFIG set, from
+# that file, as every other key.
 # Without trellis at hand (lib/find-trellis.sh) it warns and lets the commit through.
 
 set -uo pipefail
@@ -57,9 +58,12 @@ fi
 
 "$trellis" ratchet || exit 1
 
-staged_config="$(mktemp)" || exit 1
-trap 'rm -f "$staged_config"' EXIT
-git show :trellis.config > "$staged_config" 2>/dev/null || : > "$staged_config"
+staged_config="${TRELLIS_CONFIG:-}"
+if [ -z "$staged_config" ]; then
+  staged_config="$(mktemp)" || exit 1
+  trap 'rm -f "$staged_config"' EXIT
+  git show :trellis.config > "$staged_config" 2>/dev/null || : > "$staged_config"
+fi
 staged() { TRELLIS_CONFIG="$staged_config" "$trellis" config "$@"; }
 
 if [ "$(staged get hooks.hygiene)" != off ] \

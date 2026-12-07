@@ -10,6 +10,7 @@
 #   tc_list                 every effective key=value, defaults included, one per line
 #   tc_get <key>            the value of a single key (the last one written), or its default
 #   tc_all <key>            every value of a multi key, one per line, or its defaults
+#   tc_written <key>        every value the file writes for a key, without the defaults
 #   tc_subsections <sect>   the names of the subsections of a section, e.g. the commands
 #   tc_unknown              the keys of the file that the schema does not know
 #   tc_invalid              key|value|accepted for each written value outside the accepted ones
@@ -137,6 +138,13 @@ tc_invalid() { _tc_awk invalid; }
 
 tc_all() {
   tc_list | awk -v key="$1" 'BEGIN { lk = tolower(key) } { eq = index($0, "="); if (tolower(substr($0, 1, eq - 1)) == lk) print substr($0, eq + 1) }'
+}
+
+tc_written() {
+  local file
+  file="$(tc_config_file)"
+  [ -f "$file" ] || return 0
+  git config -f "$file" --get-all "$1" 2>/dev/null
 }
 
 tc_get() {

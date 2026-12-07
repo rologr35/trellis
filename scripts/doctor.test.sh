@@ -69,6 +69,9 @@ git config -f trellis.config --unset command.preCommit
 git config -f trellis.config hooks.hygiene off
 doctor > /dev/null
 tl_has '  nor hooks.hygiene' 'warn  .githooks/pre-commit does not read hooks.hygiene' "$(out)"
+sed 's/git show :trellis.config/true/' "$TRELLIS_ROOT/templates/githooks/pre-commit" > .githooks/pre-commit
+doctor > /dev/null
+tl_has 'one that reads them from the working tree is stale too' 'warn  .githooks/pre-commit does not read hooks.hygiene' "$(out)"
 cp "$TRELLIS_ROOT/templates/githooks/pre-commit" .githooks/
 doctor > /dev/null
 tl_lacks 'the one of the template reads both' 'does not read' "$(out)"
@@ -78,6 +81,13 @@ doctor > /dev/null
 tl_has 'hooks.hygiene = off is a warning with the count of hygiene' "warn  hooks.hygiene = off: the pre-commit leaves out trellis hygiene, which has $count finding(s)" "$(out)"
 tl_eq '  a count hygiene printed' 'yes' "$(case "$count" in ''|*[!0-9]*) echo no ;; *) echo yes ;; esac)"
 rm CLAUDE.md
+cp -R "$repo" "$TL_TMP/clean" && cd "$TL_TMP/clean" || exit 1
+printf '# Project\n\n<!-- trellis:method -->\n<!-- /trellis:method -->\n' > CLAUDE.md
+bash "$TRELLIS" sync > /dev/null
+tl_eq '  (a tree hygiene passes)' 'hygiene: ok' "$(node "$TRELLIS_ROOT/hygiene/hygiene.mjs" | tail -n 1)"
+doctor > /dev/null
+tl_has '  with no findings it says to go back' 'warn  hooks.hygiene = off: trellis hygiene has no findings: set it back to staged' "$(out)"
+cd "$repo" || exit 1
 git config -f trellis.config --unset hooks.hygiene
 doctor > /dev/null
 tl_lacks '  and staged is not' 'hooks.hygiene' "$(out)"
