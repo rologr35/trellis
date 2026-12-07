@@ -54,6 +54,61 @@ for key in pullRequestCheck issueCheck commitCheck notify; do
   git config -f trellis.config --unset "command.$key"
 done
 
+git config -f trellis.config command.preCommit missing
+tl_eq 'command.preCommit without run fails' '1' "$(doctor)"
+tl_has 'naming it' 'named but without [command "<name>"] run: missing' "$(out)"
+git config -f trellis.config --unset command.preCommit
+
+printf '\nthe git hooks of the config\n'
+cp "$TRELLIS_ROOT/templates/githooks/pre-commit" "$TRELLIS_ROOT/templates/githooks/pre-push" .githooks/
+printf '#!/bin/sh\n' > .githooks/pre-commit
+git config -f trellis.config command.preCommit scan
+doctor > /dev/null
+tl_has 'a pre-commit that does not run command.preCommit is a warning' 'warn  .githooks/pre-commit does not read command.preCommit: take' "$(out)"
+git config -f trellis.config --unset command.preCommit
+git config -f trellis.config hooks.hygiene off
+doctor > /dev/null
+tl_has '  nor hooks.hygiene' 'warn  .githooks/pre-commit does not read hooks.hygiene' "$(out)"
+sed 's/git show :trellis.config/true/' "$TRELLIS_ROOT/templates/githooks/pre-commit" > .githooks/pre-commit
+doctor > /dev/null
+tl_has 'one that reads them from the working tree is stale too' 'warn  .githooks/pre-commit reads hooks.hygiene from the working tree, not the staged config' "$(out)"
+{ sed 's/git show :trellis.config/true/' "$TRELLIS_ROOT/templates/githooks/pre-commit"; printf '# git show :trellis.config\n'; } > .githooks/pre-commit
+doctor > /dev/null
+tl_has '  the marker in a comment does not count' 'reads hooks.hygiene from the working tree' "$(out)"
+cp "$TRELLIS_ROOT/templates/githooks/pre-commit" .githooks/
+doctor > /dev/null
+tl_lacks 'the one of the template reads both' 'does not read' "$(out)"
+printf '# x\n\nThe x no longer runs.\n' > CLAUDE.md
+count="$(node "$TRELLIS_ROOT/hygiene/hygiene.mjs" | sed -n 's/^hygiene: \([0-9]*\) finding(s)$/\1/p')"
+doctor > /dev/null
+tl_has 'hooks.hygiene = off is a warning with the count of hygiene' "warn  hooks.hygiene = off: the pre-commit leaves out trellis hygiene, which has $count finding(s)" "$(out)"
+tl_eq '  a count hygiene printed' 'yes' "$(printf '%s\n' "$count" | grep -qx '[0-9][0-9]*' && echo yes)"
+rm CLAUDE.md
+cp -R "$repo" "$TL_TMP/clean" && cd "$TL_TMP/clean" || exit 1
+printf '# Project\n\n<!-- trellis:method -->\n<!-- /trellis:method -->\n' > CLAUDE.md
+bash "$TRELLIS" sync > /dev/null
+tl_eq '  (a tree hygiene passes)' 'hygiene: ok' "$(node "$TRELLIS_ROOT/hygiene/hygiene.mjs" | tail -n 1)"
+doctor > /dev/null
+tl_has '  with no findings it says to go back' 'warn  hooks.hygiene = off: trellis hygiene has no findings: set it back to staged' "$(out)"
+cd "$repo" || exit 1
+git config -f trellis.config --unset hooks.hygiene
+doctor > /dev/null
+tl_lacks '  and staged is not' 'hooks.hygiene' "$(out)"
+printf '#!/bin/sh\n' > .githooks/pre-push
+git config -f trellis.config git.integrationBranch dev
+doctor > /dev/null
+tl_lacks 'git.protected of the defaults is not a stale pre-push' 'pre-push does not read' "$(out)"
+git config -f trellis.config --unset git.integrationBranch
+git config -f trellis.config --add git.protected main
+git config -f trellis.config --add git.protected staging
+doctor > /dev/null
+tl_has 'a pre-push that does not read git.protected is a warning' 'warn  .githooks/pre-push does not read git.protected' "$(out)"
+cp "$TRELLIS_ROOT/templates/githooks/pre-push" .githooks/
+doctor > /dev/null
+tl_lacks '  and the template is not' 'does not read' "$(out)"
+git config -f trellis.config --unset-all git.protected
+rm .githooks/pre-commit .githooks/pre-push
+
 git config -f trellis.config project.locale es
 tl_eq 'a locale in the schema passes' '0' "$(doctor)"
 git config -f trellis.config project.locale ES
@@ -439,6 +494,14 @@ printf '\nbranch\n'
 
 git switch -q -c feature/x
 tl_eq 'a branch out of the shapes fails' '1' "$(doctor)"
+git switch -q -c staging
+tl_eq 'a branch of no shape fails' '1' "$(doctor)"
+git config -f trellis.config --add git.protected main
+git config -f trellis.config --add git.protected staging
+tl_eq 'a git.protected branch passes' '0' "$(doctor)"
+tl_has '  and is named so' 'ok    branch staging (protected)' "$(out)"
+git config -f trellis.config --unset-all git.protected
+git switch -q feature/x
 git switch -q -c 3-thing
 tl_eq 'an issue branch passes' '0' "$(doctor)"
 tl_has 'a branch never pushed is a warning' 'warn  branch 3-thing is not on origin (nothing of it is pushed)' "$(out)"

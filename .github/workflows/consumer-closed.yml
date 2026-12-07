@@ -1,6 +1,7 @@
 # What closes the issue of a trellis project when its pull request is merged, by a person on GitHub
 # included: a reusable workflow the project calls when a pull request is closed. It runs `trellis
-# issue close`, which closes the issues and leaves written what is pending after the merge.
+# issue close`, which closes the issues and leaves written what is pending after the merge (on the
+# issue, or with issue.pendingActions = off in the summary of the job).
 #
 #   jobs:
 #     closed:

@@ -1584,6 +1584,20 @@ tl_eq '  are both closed' 'closed closed' "$(state_is 12) $(state_is 14)"
 PENDING=('Closes #12' '' '## After merging' '' '- [ ] Tag it.' '  - as v1 <!-- hidden -->' '- Run `trellis doctor`.' '' '## Verification' 'ok')
 pr_json 40 merged develop "${PENDING[@]}"
 issue_of 12 open
+git config -f trellis.config issue.pendingActions off
+tl_eq 'with issue.pendingActions = off' '0' "$(close_of 40)"
+tl_eq '  writes no label nor comment, and closes' "$CLOSE" "$(writes)"
+tl_has '  it says where the actions go' 'issue.pendingActions = off' "$(out)"
+tl_has '  and prints them' 'Run `trellis doctor`.' "$(out)"
+tl_lacks '  without the mark' 'trellis:pending-actions' "$(out)"
+tl_eq '  the issue has neither' '0 ' "$(count_of 12) $(labels_of 12)"
+issue_of 12 open
+: > "$TL_TMP/summary.md"
+tl_eq '  in CI' '0' "$(GITHUB_STEP_SUMMARY="$TL_TMP/summary.md" close_of 40)"
+tl_has '  it writes them to the summary of the job too' 'Run `trellis doctor`.' "$(cat "$TL_TMP/summary.md")"
+tl_has '  under a line that names the pull request' '#40 left actions pending' "$(cat "$TL_TMP/summary.md")"
+git config -f trellis.config --unset issue.pendingActions
+issue_of 12 open
 tl_eq 'with actions pending' '0' "$(close_of 40)"
 tl_eq '  creates the label, labels, comments and closes, in that order' \
   "POST labels name=pending-actions color=D93F0B description=Merged with actions pending

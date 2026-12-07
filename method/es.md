@@ -63,7 +63,7 @@ Un conflicto en un `CLAUDE.md`, una rule o un skill se resuelve desde la versió
 
 ### Planes
 
-- Antes de proponer un plan, el agent `trellis-plan-reviewer` lo comprueba en contexto limpio, con el pedido al que responde: su veredicto va con la propuesta, y cada uno de sus puntos como corregido o rechazado, con el motivo. <!-- p:plan-reviewer -->
+- Antes de proponer un plan, el agent `trellis-plan-reviewer` lo comprueba en contexto limpio, con el pedido al que responde: su veredicto va con la propuesta, y cada uno de sus puntos como corregido o rechazado, con el motivo. Un borrador cuyos hallazgos se corrigieron se revisa de nuevo, en contexto limpio, hasta una ronda limpia, como mucho tres rondas. <!-- p:plan-reviewer -->
 - Ningún plan vive en una carpeta ignorada por git. El contexto de negocio va a `docs/`. <!-- p:plan-tracked -->
 - Lo que se aprende del código va al `CLAUDE.md` o la rule más cercana a ese código, a la altura del concepto. <!-- p:learned-near-code -->
 - Un plan que cambia el modelo con el que corre un tipo de trabajo (una clase, un gate, un agent) se escribe después de leer cada guarda que impone ese emparejamiento, al tomar la issue y al hacer commit (un hook de los settings, un git hook, un check que nombra la config), y nombra cada una, o dice que no hay ninguna. <!-- p:read-guards -->
@@ -71,15 +71,15 @@ Un conflicto en un `CLAUDE.md`, una rule o un skill se resuelve desde la versió
 <!-- cycle -->
 ### Ciclo
 
-- El plan aprobado vive en la issue, escrito desde el molde (`.trellis/templates/es/issue.md`) y creada con `trellis issue create --title <t> --body-file <fichero>`, que lo comprueba y le pone la etiqueta de su complejidad (S, M o L, como las define el molde: un gate nunca la sube). <!-- p:plan-in-issue -->
-- El cuerpo de una issue no se edita. Un cambio del plan es un comentario encabezado `## Enmienda (<fecha>)`, con las secciones que sustituye, enteras, como títulos `###`. <!-- p:issue-amendment -->
-- Una issue se trabaja con `/trellis-work <n>`: al tomarla `trellis issue check <n>` pasa (con `--print`, el plan vigente), y antes de escribir el cuerpo se trae la rama de integración: lo que se afirma de ella se comprueba ahí. <!-- p:work-skill -->
-- Una issue sin plan (un síntoma, una lección) es legítima. Se crea con `gh issue create` o `gh issue new`, que una guarda quiere tras buscar en el backlog, sin clase, y recibe su plan después, como una enmienda con las cinco secciones y la línea de complejidad. <!-- p:planless-issue -->
-- Lo que un trabajo deja para otra issue pasa por `trellis issue follow-up`. <!-- p:follow-up -->
-- El pull request se abre como borrador. Se corre `trellis-plan-check` y después `gh pr ready`; una S que solo toca Markdown y no nombra gates se lo salta. <!-- p:plan-check -->
+- El plan aprobado vive en la issue, escrito con el molde (`.trellis/templates/es/issue.md`) y creada con `trellis issue create --title <t> --body-file <fichero>`, que lo comprueba y lo etiqueta con su complejidad (S, M o L, según el molde: un gate nunca la sube). <!-- p:plan-in-issue -->
+- El cuerpo de una issue no se edita. Un cambio de plan es un comentario titulado `## Enmienda (<fecha>)`, con las secciones que sustituye, enteras, como títulos `###`. <!-- p:issue-amendment -->
+- Una issue se trabaja con `/trellis-work <n>`: al tomarla `trellis issue check <n>` pasa (con `--print`, el plan vigente), y antes de escribir el cuerpo se trae la rama de integración, donde se comprueba lo dicho de ella. <!-- p:work-skill -->
+- Una issue sin plan (un síntoma, una lección) es válida. Se crea con `gh issue create` o `gh issue new`, que una guarda pide tras buscar en el backlog, sin clase, y recibe luego su plan como enmienda con las cinco secciones y la línea de complejidad. <!-- p:planless-issue -->
+- Lo que un trabajo deja a otra issue va por `trellis issue follow-up`. <!-- p:follow-up -->
+- El pull request se abre como borrador. Se corre `trellis-plan-check` y luego `gh pr ready`; una S que solo toca Markdown y no nombra gates se lo salta. <!-- p:plan-check -->
 - Su cuerpo lleva `Closes #<n>`, una línea `Lección:` (`ninguna`, `local: <qué>` o `marco: <qué>`), **Antes de mezclar** y **Después de mezclar**, cada una `nada` o una lista. <!-- p:pr-before-after -->
 - Se mezcla con `/trellis-merge <pr>`. <!-- p:merge-skill -->
-- Lo que el trabajo mezclado dejó pendiente: `gh issue list --state closed --label pending-actions`. <!-- p:pending-actions -->
+- Lo pendiente del trabajo mezclado: `gh issue list --state closed --label pending-actions` (o la lista del proyecto, con `issue.pendingActions = off`). <!-- p:pending-actions -->
 
 <!-- /cycle -->
 ### Entregas

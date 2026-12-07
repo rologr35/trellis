@@ -283,9 +283,20 @@ if (configWas !== null) {
   for (const [key, loose, cost, alternative] of [
     ['style.bareReference', 'allow', 'a #N that names nothing to who reads it is published', 'write the sentence that says the thing, with the reference in its list'],
     ['issue.class', 'label', 'the class of an issue is a label that anyone moves, and no longer part of the plan that was approved', 'keep the complexity line'],
+    ['hooks.hygiene', 'off', 'the pre-commit no longer judges the instruction files a commit stages', 'keep it, and fix the findings of `trellis hygiene`'],
   ]) {
     if (oldConfig.get(key) !== loose && newConfig.get(key) === loose) {
       add(`trellis.config: ${key} goes to ${loose}`, cost, alternative);
+    }
+  }
+  const preCommit = new Set(newConfig.all('command.preCommit').filter(Boolean));
+  const droppedPreCommit = oldConfig.all('command.preCommit').filter(name => name && !preCommit.has(name));
+  if (droppedPreCommit.length > 0) {
+    add(`trellis.config: command.preCommit drops ${droppedPreCommit.join(', ')}`, 'what the pre-commit ran of the project no longer runs', 'keep the command, or name another');
+  }
+  for (const name of oldConfig.all('command.preCommit').filter(name => name && preCommit.has(name))) {
+    if (newConfig.get(`command.${name}.run`) !== oldConfig.get(`command.${name}.run`)) {
+      add(`trellis.config: changes the run of command.preCommit ${name}`, 'what the pre-commit checks of the project may check less', 'keep the run; a new check is a new name');
     }
   }
   for (const key of ['command.pullRequestCheck', 'command.issueCheck', 'command.commitCheck']) {
