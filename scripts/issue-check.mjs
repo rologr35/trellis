@@ -596,7 +596,19 @@ if (mode === 'follow-up') {
   if (process.exitCode === 0) writeFileSync(commentsFile, `${fact ? `${L.reopen}: ${fact}\n\n` : ''}${text}`);
 }
 if (mode === 'refusal') writeFileSync(commentsFile, `${STOP_MARK}\n${refusal(text, process.argv[5])}`);
-if (!['body', 'class', 'stop', 'refusal', 'follow-up'].includes(mode)) {
+// mandate reads no plan, and is answered before one is resolved: whatever throws here is a stop.
+if (mode === 'mandate') {
+  let answer = 'stop: the issue could not be judged';
+  let status = 2;
+  try {
+    [answer, status] = mandate(JSON.parse(text), commentsOf(commentsFile), process.argv[5], Date.parse(process.argv[6]));
+  } catch (error) {
+    console.error(`issue mandate: ${error.message}`);
+  }
+  console.log(answer);
+  process.exitCode = status;
+}
+if (!['body', 'class', 'stop', 'refusal', 'follow-up', 'mandate'].includes(mode)) {
   const plan = resolve(JSON.parse(text), commentsOf(commentsFile));
   if (plan.note && ['issue', 'print'].includes(mode)) console.error(`issue: ${plan.note}`);
   if (mode === 'issue') {
@@ -611,17 +623,6 @@ if (!['body', 'class', 'stop', 'refusal', 'follow-up'].includes(mode)) {
     console.log(comments.at(-1)?.created_at ?? JSON.parse(text).created_at);
   }
   if (mode === 'mark') console.log(newestMark(commentsOf(commentsFile)));
-  if (mode === 'mandate') {
-    let answer = 'stop: the issue could not be judged';
-    let status = 2;
-    try {
-      [answer, status] = mandate(JSON.parse(text), commentsOf(commentsFile), process.argv[5], Date.parse(process.argv[6]));
-    } catch (error) {
-      console.error(`issue mandate: ${error.message}`);
-    }
-    console.log(answer);
-    process.exitCode = status;
-  }
   if (mode === 'print') console.log(render(plan));
   if (mode === 'deps') {
     const {refs, tags, texts} = dependencies(plan);

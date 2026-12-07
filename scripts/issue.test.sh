@@ -1191,7 +1191,25 @@ tl_eq 'no --since' '2' "$(status_of mandate 41 --as rologr35)"
 tl_eq 'a --since that is no time' '2' "$(status_of mandate 41 --as rologr35 --since yesterday)"
 tl_eq 'a --since without its offset, which would be read as local time' '2' "$(status_of mandate 41 --as rologr35 --since 2026-01-01T12:00:00)"
 tl_eq '  with +hh:mm it is one' '0' "$(status_of mandate 41 --as rologr35 --since 2026-01-01T12:00:00+00:00)"
+tl_eq '  with +hhmm, as date prints it' '0' "$(status_of mandate 41 --as rologr35 --since 2026-01-01T12:00:00+0000)"
+tl_eq '  and with a lowercase z' '0' "$(status_of mandate 41 --as rologr35 --since 2026-01-01T12:00:00z)"
+status_of mandate 41 --as rologr35 > /dev/null
+tl_has '  the usage names the form' 'Z, z, +hh:mm or +hhmm' "$(out)"
 tl_eq 'no --as' '2' "$(status_of mandate 41 --since 2026-01-01T12:00:00Z)"
+# judged: what mandate answers, without the line of the error.
+judged() { grep -v '^issue mandate:' "$TL_TMP/out.txt"; }
+issue_json 41 "$TL_TMP/good.md"; mine
+printf '[null]' > "$here/comments-41.json"
+tl_eq 'a comment that is null' '2' "$(mandate_of)"
+tl_eq '  is a stop, not a crash' 'stop: the issue could not be judged' "$(judged)"
+git config -f trellis.config issue.class label
+git config -f trellis.config autonomy.runLabel autonomy-run
+issue_json 41 "$TL_TMP/good.md"; mine
+facts 41 'i.labels = [{}]'
+tl_eq 'a label without a name, with issue.class = label' '2' "$(mandate_of)"
+tl_eq '  is a stop too' 'stop: the issue could not be judged' "$(judged)"
+git config -f trellis.config --remove-section issue
+git config -f trellis.config --remove-section autonomy
 tl_has 'the usage of trellis lists mandate' 'issue mandate <n> --as <login> --since <iso>' "$("$TRELLIS" help 2>&1)"
 
 printf '\noffline\n'
@@ -1264,7 +1282,7 @@ tl_eq 'claim reads the folder' '0' "$(status_of claim 43 --offline "$off")"
 tl_eq '  writes nothing on GitHub' '' "$(writes)"
 tl_eq '  nor asks it' '' "$(calls)"
 tl_eq '  and leaves the issue as it was' '' "$(assignees 43)"
-tl_eq '  its assignment in writes.jsonl, with the repository of repository_url and its precondition' '{"method":"POST","path":"repos/rologr35/fixture/issues/43/assignees","fields":{"assignees":["rologr35"]},"precondition":{"method":"GET","path":"repos/rologr35/fixture/issues/43","expect":{"assignees":[]}},"postcondition":{"method":"GET","path":"repos/rologr35/fixture/issues/43","expect":{"assignees":["rologr35"]}}}' "$(jsonl)"
+tl_eq '  its assignment in writes.jsonl, with the repository of repository_url and its precondition' '{"method":"POST","path":"repos/rologr35/fixture/issues/43/assignees","fields":{"assignees":["rologr35"]},"precondition":{"method":"GET","path":"repos/rologr35/fixture/issues/43","expect":{"assignees":[]}},"postcondition":{"method":"GET","path":"repos/rologr35/fixture/issues/43","expect":{"assignees":[{"login":"rologr35"}]},"onFail":{"method":"DELETE","path":"repos/rologr35/fixture/issues/43/assignees","fields":{"assignees":["rologr35"]}}}}' "$(jsonl)"
 tl_has '  does not ask origin for branches, which it says' 'offline: not checked: branches' "$(out)"
 tl_has '  which it says' 'writes.jsonl' "$(out)"
 tl_has '  with since' 'since: 2026-01-01T00:00:00Z' "$(out)"
@@ -1300,8 +1318,12 @@ tl_has '  still refuses a run without a person' 'a stop was ordered after it was
 issue_json 46 "$TL_TMP/plain.md" OWNER "$TL_TMP/order.md" OWNER "$TL_TMP/stopped.md" OWNER "$TL_TMP/resumed.md"
 facts 46 'i.assignees = [{login: "rologr35"}]; i.labels = [{name: "stopped"}]'
 offline_of 46
-status_of claim 46 --unattended --resume --offline "$off" >/dev/null
-tl_lacks '  until a person resumes it' 'a stop was ordered' "$(out)"
+tl_eq '  until a person resumes it' '0' "$(status_of claim 46 --unattended --resume --offline "$off")"
+tl_lacks '  without a word of the stop' 'a stop was ordered' "$(out)"
+offline_of 46
+printf '[{"number": 12, "body": "Closes #46"}]' > "$off/pulls.json"
+tl_eq 'a stop order before the last resumed mark, with an open pull request' '1' "$(status_of claim 46 --unattended --resume --offline "$off")"
+tl_has '  is the issue of the person who resumed it' 'a person has it' "$(out)"
 offline_of 43
 rm "$off/user.json"
 tl_eq 'a claim without user.json' '2' "$(status_of claim 43 --offline "$off")"
@@ -1346,6 +1368,10 @@ tl_eq 'stop offline without issue.json, even with an origin that names a reposit
 git remote set-url origin "$remote"
 tl_has '  says the repository is unknown' 'the repository is unknown' "$(out)"
 tl_eq '  and queues nothing' '' "$(jsonl)"
+offline_of 44
+node -e 'const fs = require("fs"); const f = process.argv[1]; const i = JSON.parse(fs.readFileSync(f)); i.repository_url = "https://ghe.example/api/v3/repos/acme/app"; fs.writeFileSync(f, JSON.stringify(i));' "$off/issue.json"
+tl_eq 'stop offline of a repository on GitHub Enterprise' '0' "$(status_of stop 44 --body-file "$TL_TMP/stop.md" --offline "$off")"
+tl_eq '  queues its comment there' 'repos/acme/app/issues/44/comments' "$(write_field 3 'w.path')"
 tl_eq 'GH_OFFLINE inherited by a script that sources lib/gh.sh' 'unset' "$(GH_OFFLINE="$off" bash -c '. "$1/lib/gh.sh"; printf %s "${GH_OFFLINE:-unset}"' _ "$TRELLIS_ROOT")"
 
 rm -rf "$off"
