@@ -276,6 +276,22 @@ from issue.class label
 tl_eq 'a change that leaves it passes' '0' "$(to label)"
 tl_eq '  and back passes' '0' "$(to line)"
 from issue.class
+from hooks.hygiene
+tl_eq 'hooks.hygiene to off is refused' '1' "$(to off)"
+tl_has '  naming it' 'hooks.hygiene goes to off' "$(cat "$OUT")"
+tl_eq 'its default written passes' '0' "$(to staged)"
+from hooks.hygiene off
+tl_eq 'a change that leaves it passes' '0' "$(to off)"
+tl_eq '  and back passes' '0' "$(to staged)"
+from hooks.hygiene
+from command.preCommit
+tl_eq 'a first command.preCommit passes' '0' "$(to own)"
+from command.preCommit own other
+tl_eq 'one more passes' '0' "$(to own other third)"
+tl_eq 'a name that goes is refused' '1' "$(to own)"
+tl_has '  naming it' 'command.preCommit drops other' "$(cat "$OUT")"
+tl_eq 'all of them going too' '1' "$(to)"
+from command.preCommit
 for name in pullRequestCheck issueCheck commitCheck; do
   from "command.$name"
   tl_eq "a first command.$name passes" '0' "$(to own)"

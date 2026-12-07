@@ -54,6 +54,43 @@ for key in pullRequestCheck issueCheck commitCheck notify; do
   git config -f trellis.config --unset "command.$key"
 done
 
+git config -f trellis.config command.preCommit missing
+tl_eq 'command.preCommit without run fails' '1' "$(doctor)"
+tl_has 'naming it' 'named but without [command "<name>"] run: missing' "$(out)"
+git config -f trellis.config --unset command.preCommit
+
+printf '\nthe git hooks of the config\n'
+cp "$TRELLIS_ROOT/templates/githooks/pre-commit" "$TRELLIS_ROOT/templates/githooks/pre-push" .githooks/
+printf '#!/bin/sh\n' > .githooks/pre-commit
+git config -f trellis.config command.preCommit scan
+doctor > /dev/null
+tl_has 'a pre-commit that does not run command.preCommit is a warning' 'warn  .githooks/pre-commit does not read command.preCommit' "$(out)"
+git config -f trellis.config --unset command.preCommit
+git config -f trellis.config hooks.hygiene off
+doctor > /dev/null
+tl_has '  nor hooks.hygiene' 'warn  .githooks/pre-commit does not read hooks.hygiene' "$(out)"
+cp "$TRELLIS_ROOT/templates/githooks/pre-commit" .githooks/
+doctor > /dev/null
+tl_lacks 'the one of the template reads both' 'does not read' "$(out)"
+printf '# x\n\nThe x no longer runs.\n' > CLAUDE.md
+count="$(node "$TRELLIS_ROOT/hygiene/hygiene.mjs" | sed -n 's/^hygiene: \([0-9]*\) finding(s)$/\1/p')"
+doctor > /dev/null
+tl_has 'hooks.hygiene = off is a warning with the count of hygiene' "warn  hooks.hygiene = off: the pre-commit leaves out trellis hygiene, which has ${count:-none} finding(s)" "$(out)"
+rm CLAUDE.md
+git config -f trellis.config --unset hooks.hygiene
+doctor > /dev/null
+tl_lacks '  and staged is not' 'hooks.hygiene' "$(out)"
+git config -f trellis.config --add git.protected main
+git config -f trellis.config --add git.protected staging
+printf '#!/bin/sh\n' > .githooks/pre-push
+doctor > /dev/null
+tl_has 'a pre-push that does not read git.protected is a warning' 'warn  .githooks/pre-push does not read git.protected' "$(out)"
+cp "$TRELLIS_ROOT/templates/githooks/pre-push" .githooks/
+doctor > /dev/null
+tl_lacks '  and the template is not' 'does not read' "$(out)"
+git config -f trellis.config --unset-all git.protected
+rm .githooks/pre-commit .githooks/pre-push
+
 git config -f trellis.config project.locale es
 tl_eq 'a locale in the schema passes' '0' "$(doctor)"
 git config -f trellis.config project.locale ES

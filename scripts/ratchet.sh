@@ -19,8 +19,9 @@
 # not a rise; lowering is free), keepRef, namedElsewhere or mustNotLoad grown, a glob more in
 # [workspace] notPackage, a value more in tracker.search or copy.without, autonomy.level raised, a [ratchets] list or [workspace] manifest shortened,
 # a section in force dropped by [pr] section (the ones of the language when none is set), the last [pr] action
-# taken out, style.bareReference set to allow, issue.class to label, a check of the project taken out
-# (command.pullRequestCheck, issueCheck or commitCheck) and project.public from true to false.
+# taken out, style.bareReference set to allow, issue.class to label, hooks.hygiene to off, a check of the
+# project taken out (command.pullRequestCheck, issueCheck or commitCheck, or a name of command.preCommit)
+# and project.public from true to false.
 # Of a [ratchet "<name>"] the project declares (`trellis measure`): a higher max, a lower min, a
 # limit that is no integer or goes, a changed run, the section removed, a watch entry removed, and
 # any change, deletion or rename of a file a watch in force names. Its first declaration passes.

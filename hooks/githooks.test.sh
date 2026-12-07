@@ -38,7 +38,27 @@ tl_eq 'the clean version passes' '0' "$(commit -m 'feat: main (#1)')"
 mkdir app && printf '# App\n\nThe app no longer uses the cache.\n' > app/CLAUDE.md && git add -A
 tl_eq 'a narrative line in a CLAUDE.md is refused by the hygiene' '1' "$(commit -m 'docs: app (#1)')"
 tl_has 'and named' 'narrates history' "$(cat "$TL_TMP/out.txt")"
-git rm -q --cached -r app && rm -rf app
+cp trellis.config "$TL_TMP/good.config"
+git config -f trellis.config hooks.hygiene off
+tl_eq 'with hooks.hygiene = off it passes' '0' "$(commit -m 'docs: app (#1)')"
+cp "$TL_TMP/good.config" trellis.config
+git rm -q -r app && git commit -q --no-verify -m 'docs: no app (#1)'
+
+printf 'v\n' > v.txt && git add v.txt
+git config -f trellis.config command.preCommit first
+git config -f trellis.config --add command.preCommit second
+git config -f trellis.config command.first.run 'echo first > "$PWD/order.txt"'
+git config -f trellis.config command.second.run 'echo second >> order.txt; exit 3'
+tl_eq 'a command.preCommit that fails refuses the commit' '1' "$(commit -m 'chore: v (#1)')"
+tl_has '  naming it' 'command.preCommit second failed' "$(cat "$TL_TMP/out.txt")"
+tl_eq '  after the ones before it, in order, from the top level' 'first second' "$(tr '\n' ' ' < order.txt | sed 's/ $//')"
+git config -f trellis.config --unset command.second.run
+tl_eq 'one without run refuses it' '1' "$(commit -m 'chore: v (#1)')"
+tl_has '  and says so' 'has no [command "second"] run' "$(cat "$TL_TMP/out.txt")"
+git config -f trellis.config command.second.run 'true'
+tl_eq 'one that passes lets it through' '0' "$(commit -m 'chore: v (#1)')"
+rm -f order.txt
+cp "$TL_TMP/good.config" trellis.config
 
 cp trellis.config "$TL_TMP/good.config"
 printf '[git\n' > trellis.config

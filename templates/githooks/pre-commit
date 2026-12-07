@@ -9,9 +9,11 @@
 #   - runs `trellis verify --staged`, in a project with a copy of trellis: nobody edits it by hand, and
 #     it is not removed while .claude/settings.json loads its hooks;
 #   - runs `trellis ratchet` on every commit, and `trellis hygiene --staged` when the staged change
-#     touches .md, .claude/, docs/ or trellis.config. The aggregate limits run only in CI: two
-#     branches under a shared budget can merge over it, and a local absolute check would block
-#     somebody else's commit.
+#     touches .md, .claude/, docs/ or trellis.config, unless hooks.hygiene = off. The aggregate
+#     limits run only in CI: two branches under a shared budget can merge over it, and a local
+#     absolute check would block somebody else's commit;
+#   - then runs the `run` of each [command] command.preCommit names, from the top level, in order: a
+#     nonzero exit refuses the commit with the name of the command. It is code of the project.
 # Without trellis at hand (lib/find-trellis.sh) it warns and lets the commit through.
 
 set -uo pipefail
@@ -52,6 +54,14 @@ fi
 
 "$trellis" ratchet || exit 1
 
-if git diff --cached --name-only | grep -qE '\.md$|^\.claude/|^docs/|^trellis\.config$'; then
+if [ "$("$trellis" config get hooks.hygiene)" != off ] \
+  && git diff --cached --name-only | grep -qE '\.md$|^\.claude/|^docs/|^trellis\.config$'; then
   "$trellis" hygiene --staged || exit 1
 fi
+
+top="$(git rev-parse --show-toplevel)" || exit 1
+for name in $("$trellis" config all command.preCommit); do
+  run="$("$trellis" config get "command.$name.run")"
+  [ -n "$run" ] || { echo "pre-commit: command.preCommit $name has no [command \"$name\"] run (trellis doctor)" >&2; exit 1; }
+  (cd "$top" && bash -c "$run") || { echo "pre-commit: command.preCommit $name failed" >&2; exit 1; }
+done
