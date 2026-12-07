@@ -31,7 +31,7 @@ import {existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {loadConfig} from '../lib/config.mjs';
-import {repoOfIssue} from '../lib/github.mjs';
+import {hostOfIssue, repoOfIssue} from '../lib/github.mjs';
 import {globToRegExp} from '../lib/glob.mjs';
 import {ISSUE, PR_SECTIONS, STOP, localeOf} from '../lib/locale.mjs';
 import {styleMisses} from '../lib/style.mjs';
@@ -578,8 +578,8 @@ function mandate(issue, comments, login, since) {
 
 if (mode === 'closes') {
   const n = Number(commentsFile);
-  const repo = existsSync(process.argv[5] ?? '') ? repoOfIssue(JSON.parse(readFileSync(process.argv[5], 'utf8'))) : '';
-  for (const pull of commentsOf(file)) if (closedIssues(readBody(pull.body ?? ''), repo).includes(n)) console.log(pull.number);
+  const issue = existsSync(process.argv[5] ?? '') ? JSON.parse(readFileSync(process.argv[5], 'utf8')) : null;
+  for (const pull of commentsOf(file)) if (closedIssues(readBody(pull.body ?? ''), repoOfIssue(issue), hostOfIssue(issue)).includes(n)) console.log(pull.number);
   process.exit(0);
 }
 

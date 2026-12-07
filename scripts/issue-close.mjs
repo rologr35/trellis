@@ -140,11 +140,12 @@ export function withoutLessons(body, locale) {
   return lines => lines.map((line, i) => (lessons.has(i) ? '' : line));
 }
 
-/** The numbers of the issues a body closes: the ones written `#n`, and, with `repo`, the ones that name it. */
-export function closedIssues(body, repo = '') {
-  const closing = /(?<![\w-])(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?[ \t]+(?:(?:https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/)|([\w.-]+\/[\w.-]+)?#)(\d+)(?![\w-])/gi;
+/** The numbers of the issues a body closes: the ones written `#n`, and, with `repo`, the ones that name it, by owner/repo or by its URL on `host`. */
+export function closedIssues(body, repo = '', host = 'github.com') {
+  const closing = /(?<![\w-])(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?[ \t]+(?:(?:https:\/\/([^/\s]+)\/([\w.-]+\/[\w.-]+)\/issues\/)|([\w.-]+\/[\w.-]+)?#)(\d+)(?![\w-])/gi;
   const numbers = new Set();
-  for (const [, url, named, n] of body.prose.join('\n').matchAll(closing)) {
+  for (const [, at, url, named, n] of body.prose.join('\n').matchAll(closing)) {
+    if (at !== undefined && at.toLowerCase() !== host.toLowerCase()) continue;
     const other = url ?? named;
     if (other === undefined || (repo !== '' && other.toLowerCase() === repo.toLowerCase())) numbers.add(Number(n));
   }

@@ -1372,6 +1372,15 @@ offline_of 44
 node -e 'const fs = require("fs"); const f = process.argv[1]; const i = JSON.parse(fs.readFileSync(f)); i.repository_url = "https://ghe.example/api/v3/repos/acme/app"; fs.writeFileSync(f, JSON.stringify(i));' "$off/issue.json"
 tl_eq 'stop offline of a repository on GitHub Enterprise' '0' "$(status_of stop 44 --body-file "$TL_TMP/stop.md" --offline "$off")"
 tl_eq '  queues its comment there' 'repos/acme/app/issues/44/comments' "$(write_field 3 'w.path')"
+issue_json 43 "$TL_TMP/plain.md"
+facts 43 'i.repository_url = "https://ghe.example/api/v3/repos/acme/app"'
+offline_of 43
+printf '[{"number": 13, "body": "Closes https://ghe.example/acme/app/issues/43"}]' > "$off/pulls.json"
+tl_eq 'there, an open pull request that closes it by its URL' '1' "$(status_of claim 43 --offline "$off")"
+tl_has '  refuses the claim' 'an open pull request closes it: #13' "$(out)"
+offline_of 43
+printf '[{"number": 14, "body": "Closes https://github.com/acme/app/issues/43"}]' > "$off/pulls.json"
+tl_eq '  but not the URL of the same name on another host' '0' "$(status_of claim 43 --offline "$off")"
 tl_eq 'GH_OFFLINE inherited by a script that sources lib/gh.sh' 'unset' "$(GH_OFFLINE="$off" bash -c '. "$1/lib/gh.sh"; printf %s "${GH_OFFLINE:-unset}"' _ "$TRELLIS_ROOT")"
 
 rm -rf "$off"
