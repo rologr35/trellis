@@ -21,6 +21,9 @@
 #   trellis issue follow-up --title <t> --body-file <file> --search <words> --checked <sha>
 #                           [--reopen <date> | --when <fact>] [--approved]
 #   trellis issue close <pr> [--done]
+#   trellis issue mandate <n> --as <login> --since <iso>
+#                                           whether a run without a person still has the issue
+#                                           (check <n>, gates, claim, stop, mandate and follow-up take --offline <dir>)
 #   trellis lesson --title <t> --body-file <file> --search <words> [--issue <n> [--reopen]]
 #                  [--approved <digest>]
 #   trellis private-names (--staged | --file <file> | --text <text>)...
@@ -42,7 +45,7 @@ TRELLIS_ROOT="$(cd "$(dirname "$self")/.." && pwd)"
 export TRELLIS_ROOT
 
 usage() {
-  sed -n '3,28p' "$self" | sed 's/^# \{0,1\}//' >&2
+  sed -n '3,31p' "$self" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 

@@ -150,7 +150,7 @@ The copy of a project holds `bin/`, `hooks/`, `lib/`, `scripts/`, `hygiene/`, `m
 - What a copy holds, the names of the skills and agents in a project, and the URL of an upstream: `lib/copy.mjs`.
 - A private name, and where it is found: `lib/private-names.mjs`. The check of a project: `lib/project-check.sh`.
 - Which `trellis` a project runs: `lib/find-trellis.sh`, whose copy is `.githooks/find-trellis.sh`.
-- A question to GitHub: `lib/gh.sh`. The isolated repositories and the assertions of a suite: `lib/testlib.sh`.
+- A question to GitHub: `lib/gh.sh`. What is read from an object of its REST interface (the repository of an issue): `lib/github.mjs`. The isolated repositories and the assertions of a suite: `lib/testlib.sh`.
 - The contract of a script: the comment at its head. `README.md` says what a person needs to use it.
 
 ## Conventions

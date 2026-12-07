@@ -45,6 +45,9 @@ style.bareReference|enum:refuse,allow|refuse
 issue.class|enum:line,label|line
 
 autonomy.level|enum:careful,balanced,autonomous|careful
+# The label that starts a run without a person: `trellis issue mandate` stops the run when it is taken off.
+# Empty, no label is judged.
+autonomy.runLabel|single|
 
 workspace.kind|enum:flutter,dart,node,other|flutter
 workspace.manifest|multi|package.json
