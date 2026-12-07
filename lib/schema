@@ -43,6 +43,9 @@ pr.action|multi|
 style.bareReference|enum:refuse,allow|refuse
 
 issue.class|enum:line,label|line
+# Where `trellis issue close` leaves the actions of **After merging**: a comment and the label pending-actions
+# on each issue, or, with off, printed for the project's own list.
+issue.pendingActions|enum:comment,off|comment
 
 autonomy.level|enum:careful,balanced,autonomous|careful
 # The label that starts a run without a person: `trellis issue mandate` stops the run when it is taken off.
@@ -68,6 +71,8 @@ command.issueCheck|single|
 command.commitCheck|single|
 # The checks of the project that `trellis doctor` runs after its own.
 command.doctorCheck|single|
+# The [command] entries the pre-commit runs after its own checks, from the top level, in order.
+command.preCommit|multi|
 command.*.run|single|
 command.*.description|single|
 command.*.ci|single|
@@ -81,6 +86,10 @@ rung.*.offUntil|single|
 
 gate.*.paths|multi|
 gate.*.reason|single|
+
+# staged: the pre-commit runs `trellis hygiene --staged` when an instruction is staged; off leaves it out,
+# a setback of `trellis ratchet` that `trellis doctor` warns about while it lasts.
+hooks.hygiene|enum:staged,off|staged
 
 hygiene.rootLimit|single|24576
 hygiene.nestedLimit|single|20480
