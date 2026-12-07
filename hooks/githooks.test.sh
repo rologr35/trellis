@@ -27,6 +27,10 @@ commit() { PATH="$bin:$PATH" git commit -q "$@" > "$TL_TMP/out.txt" 2>&1; echo $
 printf '\npre-commit\n'
 printf 'z\n' > z.txt && git add -A
 tl_eq 'a commit on the release branch is refused' '1' "$(commit -m 'chore: z (#1)')"
+git config -f trellis.config git.releaseBranch other
+tl_eq '  also with the release branch renamed but not staged' '1' "$(commit -m 'chore: z (#1)')"
+tl_has '  from the staged config' 'no commit on main' "$(cat "$TL_TMP/out.txt")"
+git config -f trellis.config git.releaseBranch main
 git switch -q -c 1-setup
 tl_eq 'a commit on an issue branch passes' '0' "$(commit -m 'chore: z (#1)')"
 mkdir lib && printf '// ignore: unused_import\nvoid main() {}\n' > lib/main.dart && git add -A
@@ -73,15 +77,23 @@ tl_has '  and says so' 'has no [command "second"] run' "$(cat "$TL_TMP/out.txt")
 git config -f trellis.config command.second.run 'true'
 git add trellis.config
 tl_eq 'one that passes lets it through' '0' "$(commit -m 'chore: v (#1)')"
-cp trellis.config "$TL_TMP/override.config"
-git config -f "$TL_TMP/override.config" --replace-all command.preCommit first
-git config -f "$TL_TMP/override.config" command.first.run 'echo override > "$PWD/order.txt"'
+printf '' > "$TL_TMP/empty.config"
 rm -f order.txt && printf 'o\n' > o.txt && git add o.txt
-rc="$(TRELLIS_CONFIG="$TL_TMP/override.config" commit -m 'chore: v (#1)')"
-tl_eq 'TRELLIS_CONFIG set is the config of every key' '0 override' "$rc $(cat order.txt 2>/dev/null)"
+rc="$(TRELLIS_CONFIG="$TL_TMP/empty.config" commit -m 'chore: v (#1)')"
+tl_eq 'an exported TRELLIS_CONFIG does not skip the staged ones' '0 first' "$rc $(cat order.txt 2>/dev/null)"
 rm -f order.txt
 cp "$TL_TMP/good.config" trellis.config
 git add trellis.config && git commit -q --no-verify -m 'chore: config (#1)'
+
+git config -f trellis.config command.secretScan sc
+git config -f trellis.config command.sc.run 'false'
+git add trellis.config && git commit -q --no-verify -m 'chore: scan (#1)'
+git config -f trellis.config --unset command.secretScan
+printf 's\n' > s.txt && git add s.txt
+tl_eq 'a secret scan dropped from the config but not from the stage still runs' '1' "$(commit -m 'chore: s (#1)')"
+tl_has '  and refuses' 'the secret scan (false) failed' "$(cat "$TL_TMP/out.txt")"
+cp "$TL_TMP/good.config" trellis.config
+git add trellis.config && git commit -q --no-verify -m 'chore: no scan (#1)'
 
 cp trellis.config "$TL_TMP/good.config"
 printf '[git\n' > trellis.config

@@ -15,9 +15,10 @@
 #   - then runs the `run` of each [command] command.preCommit names, from the top level, in order: a
 #     nonzero exit refuses the commit with the name of the command. It is code of the project, and it
 #     sees the working tree, unstaged changes included, not only what the commit records.
-# hooks.hygiene and command.preCommit are read from the staged trellis.config, the one the ratchet
-# judges, so an unstaged edit of the config does not turn either off; with TRELLIS_CONFIG set, from
-# that file, as every other key.
+# The keys of its checks (git.releaseBranch, command.secretScan, hooks.hygiene, command.preCommit
+# and the run of each command) are read from the staged trellis.config, the one the ratchet judges:
+# neither an unstaged edit of the config nor an exported TRELLIS_CONFIG turns a check off. Without
+# trellis.config in the index, they are the defaults.
 # Without trellis at hand (lib/find-trellis.sh) it warns and lets the commit through.
 
 set -uo pipefail
@@ -30,11 +31,16 @@ if [ -z "$trellis" ]; then
   echo 'pre-commit: trellis not found (.trellis and node, PATH or the installed plugin), checks skipped' >&2
   exit 0
 fi
-# A config that does not parse stops the hook with its error (trellis exits 3).
+staged_config="$(mktemp)" || exit 1
+trap 'rm -f "$staged_config"' EXIT
+git show :trellis.config > "$staged_config" 2>/dev/null || : > "$staged_config"
+staged() { TRELLIS_CONFIG="$staged_config" "$trellis" config "$@"; }
+# A config that does not parse, in the working tree or staged, stops the hook with its error (trellis exits 3).
 "$trellis" config list >/dev/null || exit 1
+staged list >/dev/null || exit 1
 
 branch="$(git symbolic-ref --short HEAD 2>/dev/null || true)"
-release="$("$trellis" config get git.releaseBranch)"
+release="$(staged get git.releaseBranch)"
 if [ -n "$branch" ] && [ "$branch" = "$release" ]; then
   echo "pre-commit: no commit on $release, the release branch. Work on an issue branch." >&2
   exit 1
@@ -44,9 +50,9 @@ if [ -n "$(git ls-files .trellis)" ] || git grep -q --cached -F '.trellis/' -- .
   "$trellis" verify --staged || exit 1
 fi
 
-scan="$("$trellis" config get command.secretScan)"
+scan="$(staged get command.secretScan)"
 if [ -n "$scan" ]; then
-  run="$("$trellis" config get "command.$scan.run")"
+  run="$(staged get "command.$scan.run")"
   if command -v "${run%% *}" >/dev/null 2>&1; then
     bash -c "$run" || { echo "pre-commit: the secret scan ($run) failed" >&2; exit 1; }
   else
@@ -57,14 +63,6 @@ fi
 "$trellis" private-names --staged || exit 1
 
 "$trellis" ratchet || exit 1
-
-staged_config="${TRELLIS_CONFIG:-}"
-if [ -z "$staged_config" ]; then
-  staged_config="$(mktemp)" || exit 1
-  trap 'rm -f "$staged_config"' EXIT
-  git show :trellis.config > "$staged_config" 2>/dev/null || : > "$staged_config"
-fi
-staged() { TRELLIS_CONFIG="$staged_config" "$trellis" config "$@"; }
 
 if [ "$(staged get hooks.hygiene)" != off ] \
   && git diff --cached --name-only | grep -qE '\.md$|^\.claude/|^docs/|^trellis\.config$'; then

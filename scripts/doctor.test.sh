@@ -64,14 +64,17 @@ cp "$TRELLIS_ROOT/templates/githooks/pre-commit" "$TRELLIS_ROOT/templates/githoo
 printf '#!/bin/sh\n' > .githooks/pre-commit
 git config -f trellis.config command.preCommit scan
 doctor > /dev/null
-tl_has 'a pre-commit that does not run command.preCommit is a warning' 'warn  .githooks/pre-commit does not read command.preCommit' "$(out)"
+tl_has 'a pre-commit that does not run command.preCommit is a warning' 'warn  .githooks/pre-commit does not read command.preCommit: take' "$(out)"
 git config -f trellis.config --unset command.preCommit
 git config -f trellis.config hooks.hygiene off
 doctor > /dev/null
 tl_has '  nor hooks.hygiene' 'warn  .githooks/pre-commit does not read hooks.hygiene' "$(out)"
 sed 's/git show :trellis.config/true/' "$TRELLIS_ROOT/templates/githooks/pre-commit" > .githooks/pre-commit
 doctor > /dev/null
-tl_has 'one that reads them from the working tree is stale too' 'warn  .githooks/pre-commit does not read hooks.hygiene' "$(out)"
+tl_has 'one that reads them from the working tree is stale too' 'warn  .githooks/pre-commit reads hooks.hygiene from the working tree, not the staged config' "$(out)"
+{ sed 's/git show :trellis.config/true/' "$TRELLIS_ROOT/templates/githooks/pre-commit"; printf '# git show :trellis.config\n'; } > .githooks/pre-commit
+doctor > /dev/null
+tl_has '  the marker in a comment does not count' 'reads hooks.hygiene from the working tree' "$(out)"
 cp "$TRELLIS_ROOT/templates/githooks/pre-commit" .githooks/
 doctor > /dev/null
 tl_lacks 'the one of the template reads both' 'does not read' "$(out)"

@@ -27,8 +27,10 @@
 # branch, the release branch, a git.protected branch nor an issue branch; a [command] secretScan configured and missing;
 # a [toolchain] envFile missing; with tracker.kind = github, a `gh auth status` that fails (it fails when
 # any account of gh has a problem, not only the active one, and offline).
-# warn: hooks.hygiene = off, with the count of findings of `trellis hygiene`; a hook of git.hooksPath
-# that does not read command.preCommit, hooks.hygiene or git.protected while the config sets it;
+# warn: hooks.hygiene = off, with the count of findings of `trellis hygiene` (none: set it back to
+# staged; hygiene that does not finish: run it); a hook of git.hooksPath whose code, comments aside,
+# does not read command.preCommit, hooks.hygiene or git.protected while the config writes it, or a
+# pre-commit that reads the first two from the working tree and not from the staged config;
 # a rung with pr = true that no file under .github/workflows/ runs (it holds the command's
 # run text, or its ci text when set: a plain substring search, so a folded `run: >-`, a comment or
 # a commented-out step is misjudged, and `npm test` is found inside `pnpm test`; a hint, not a
@@ -287,11 +289,17 @@ else
 fi
 
 # A hook of git.hooksPath older than a key the config sets: `trellis update` does not rewrite them.
-# stale_hook <hook> <key> [<marker>]: the hook lacks the key, or the marker of how it reads it.
+# stale_hook <hook> <key> [<marker>]: a line of the hook that is not a comment lacks the key, or the
+# marker of reading it from the staged config.
 stale_hook() {
+  local code
   [ -f "$top/$hooks_expected/$1" ] || return 0
-  grep -qF "$2" "$top/$hooks_expected/$1" && { [ -z "${3:-}" ] || grep -qF "$3" "$top/$hooks_expected/$1"; } ||
-    warn "$hooks_expected/$1 does not read $2${3:+ from the staged config}: take it again from templates/githooks/"
+  code="$(grep -v '^[[:space:]]*#' "$top/$hooks_expected/$1")"
+  if ! printf '%s\n' "$code" | grep -qF "$2"; then
+    warn "$hooks_expected/$1 does not read $2: take it again from templates/githooks/"
+  elif [ -n "${3:-}" ] && ! printf '%s\n' "$code" | grep -qF "$3"; then
+    warn "$hooks_expected/$1 reads $2 from the working tree, not the staged config: take it again from templates/githooks/"
+  fi
 }
 [ -z "$(tc_all command.preCommit)" ] || stale_hook pre-commit command.preCommit 'git show :trellis.config'
 [ "$(tc_get hooks.hygiene)" != off ] || stale_hook pre-commit hooks.hygiene 'git show :trellis.config'
