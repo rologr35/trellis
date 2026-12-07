@@ -152,7 +152,7 @@ test('the Cycle section of every method is marked once, takes at most 1.5 KB and
     assert.deepEqual(idsOf(section), ['plan-in-issue', 'issue-amendment', 'work-skill', 'planless-issue', 'follow-up', 'plan-check', 'pr-before-after', 'merge-skill', 'pending-actions']);
     const {beforeMerging, afterMerging, noneWord} = PR_SECTIONS[locale];
     const lesson = LESSON[locale];
-    for (const text of [`\`${lesson.label}:\``, `\`${lesson.none}\``, `\`${lesson.local}: <`, `\`${lesson.framework}: <`, `## ${ISSUE[locale].amendment} (`, '/trellis-work <n>', 'trellis issue check <n>', 'trellis issue follow-up', 'trellis issue create', 'gh issue create', 'gh issue new', `.trellis/templates/${locale}/issue.md`, '`trellis-plan-check`', 'gh pr ready', 'Closes #<n>', `**${beforeMerging}**`, `**${afterMerging}**`, `\`${noneWord}\``, '/trellis-merge', 'gh issue list --state closed --label pending-actions']) {
+    for (const text of [`\`${lesson.label}:\``, `\`${lesson.none}\``, `\`${lesson.local}: <`, `\`${lesson.framework}: <`, `## ${ISSUE[locale].amendment} (`, '/trellis-work <n>', 'trellis issue check <n>', 'trellis issue follow-up', 'trellis issue create', 'gh issue create', 'gh issue new', `.trellis/templates/${locale}/issue.md`, '`trellis-plan-check`', 'gh pr ready', 'Closes #<n>', `**${beforeMerging}**`, `**${afterMerging}**`, `\`${noneWord}\``, '/trellis-merge', 'gh issue list --state closed --label pending-actions', '`issue.pendingActions = off`']) {
       assert.ok(section.includes(text), `${locale}: the Cycle section names ${text}`);
     }
   }
@@ -346,6 +346,7 @@ test('the plan-reviewer takes its report labels from one table, with a row per l
   for (const tool of ['Edit', 'Write', 'NotebookEdit', 'Agent']) assert.match(front, new RegExp(`^disallowedTools: .*\\b${tool}\\b`, 'm'));
   assert.ok(Buffer.byteLength(agent) < 4096, `${Buffer.byteLength(agent)} bytes`);
   for (const locale of LOCALES) assert.match(methodOf(locale), {en: /trellis-plan-reviewer`.*with the request.*corrected or rejected/, es: /trellis-plan-reviewer`.*con el pedido.*corregido o rechazado/}[locale]);
+  for (const locale of LOCALES) assert.match(methodOf(locale), {en: /trellis-plan-reviewer`.*corrected or rejected.*reviewed again, in a clean context, until a round is clean, at most three rounds/, es: /trellis-plan-reviewer`.*corregido o rechazado.*se revisa de nuevo, en contexto limpio, hasta una ronda limpia, como mucho tres rondas/}[locale]);
 });
 
 test('plan-check takes the words of its report from one table, the one of lib/locale.mjs', () => {
