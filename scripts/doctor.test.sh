@@ -82,7 +82,7 @@ printf '# x\n\nThe x no longer runs.\n' > CLAUDE.md
 count="$(node "$TRELLIS_ROOT/hygiene/hygiene.mjs" | sed -n 's/^hygiene: \([0-9]*\) finding(s)$/\1/p')"
 doctor > /dev/null
 tl_has 'hooks.hygiene = off is a warning with the count of hygiene' "warn  hooks.hygiene = off: the pre-commit leaves out trellis hygiene, which has $count finding(s)" "$(out)"
-tl_eq '  a count hygiene printed' 'yes' "$(case "$count" in ''|*[!0-9]*) echo no ;; *) echo yes ;; esac)"
+tl_eq '  a count hygiene printed' 'yes' "$(printf '%s\n' "$count" | grep -qx '[0-9][0-9]*' && echo yes)"
 rm CLAUDE.md
 cp -R "$repo" "$TL_TMP/clean" && cd "$TL_TMP/clean" || exit 1
 printf '# Project\n\n<!-- trellis:method -->\n<!-- /trellis:method -->\n' > CLAUDE.md
