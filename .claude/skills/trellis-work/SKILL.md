@@ -13,7 +13,7 @@ A run never merges, never marks its own plan as changed and never answers for a 
 2. Write the file of the stop, with **Done** (what the branch holds), **Missing** (the steps left) and **Needs** (what a person gives), `none` in one with nothing. Their names are the ones of `trellis config get project.locale` (es: **Hecho**, **Falta**, **Necesita**, `nada`).
 3. `trellis issue stop <n> --body-file <file>`, and end.
 
-Without `gh` (none, or GraphQL and REST refused), each `trellis issue` takes `--offline <a new mktemp -d>`: save there with your tool `issue.json`, `comments.json`, `user.json`, `pulls.json`, then make the writes of its `writes.jsonl` (format: head of trellis's `lib/gh-offline.mjs`). A failed write is a stop. A failed pre- or postcondition ends the run, after any `onFail`.
+Without `gh` (no `command -v gh`, or GraphQL and REST refused), each `trellis issue` takes `--offline <a new mktemp -d>`: save there `issue.json`, `comments.json`, `user.json`, `pulls.json`, then make the writes of its `writes.jsonl` (format: head of trellis's `lib/gh-offline.mjs`). A failed pre- or postcondition ends the run as that head says; other failed writes are a stop.
 
 ## 1. Claim
 
