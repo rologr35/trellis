@@ -36,7 +36,7 @@ With the word of the person: `gh pr merge <pr> --merge`, on its own in the comma
 trellis issue close <pr>
 ```
 
-It closes the issues of the body and, with actions in **After merging**, leaves them in a comment with the label `pending-actions`. In a project whose workflow already did it, it writes nothing.
+It closes the issues of the body and, with actions in **After merging**, leaves them in a comment with the label `pending-actions`. With `issue.pendingActions = off` it writes neither and prints the actions: they go to the project's own list, said to the person. In a project whose workflow already did it, it writes nothing.
 
 ## 5. After merging
 
@@ -46,7 +46,7 @@ Do each action that is yours and reversible, one at a time, checking each. The r
 trellis issue close <pr> --done
 ```
 
-Until then the label stays. `gh issue list --state closed --label pending-actions` is what a later session finds.
+Until then the label stays. `gh issue list --state closed --label pending-actions` is what a later session finds; with `off`, the project's own list.
 
 ## 6. The worktrees
 
