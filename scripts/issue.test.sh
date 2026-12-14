@@ -6,9 +6,11 @@
 # gh answers only `api`, as in a cloud session, where the rest is refused with the text below. It keeps
 # GitHub in files: <owner>_<repo>/issue-<n>.json, comments-<n>.json and pr-<n>.json, in the shape of REST,
 # and `labels`. {owner}/{repo} is rologr35/fixture. Each call is logged with the token it ran with (fake
-# values), each write with its fields, and `auth token -u <user>` prints token-<user> or fails, as gh does
-# for an account not signed in. `auth status` lists the accounts of `accounts` (a name per line, the first
-# one active), and a repository with a file `sees` answers only the tokens it lists. A file <what>-fails
+# values; GH_ENTERPRISE_TOKEN as enterprise=, when set), each write with its fields, and `auth token -u <user>`
+# prints token-<user> or fails, as gh does for an account not signed in; with `-h <host>` of a host other
+# than github.com, token-<host>-<user>. `auth status` lists the accounts of `accounts` (a name per line, the
+# first one active), or of `accounts-<host>` with `--hostname <host>`, and a repository with a file `sees`
+# answers only the tokens it lists. A file <what>-fails
 # makes that write fail, and `race` holds who else is assigned at the same time.
 stubs="$TL_TMP/stubs"
 mkdir -p "$stubs"
@@ -17,18 +19,23 @@ cat > "$stubs/gh" <<'GH'
 const fs = require('fs');
 const dir = process.env.GH_FIXTURES;
 const args = process.argv.slice(2);
-fs.appendFileSync(`${dir}/calls.log`, `${args.join('|')}| token=${process.env.GH_TOKEN || 'none'}\n`);
+const enterprise = process.env.GH_ENTERPRISE_TOKEN ? ` enterprise=${process.env.GH_ENTERPRISE_TOKEN}` : '';
+fs.appendFileSync(`${dir}/calls.log`, `${args.join('|')}| token=${process.env.GH_TOKEN || 'none'}${enterprise}\n`);
 const stop = text => { console.error(text); process.exit(1); };
 const read = file => fs.existsSync(`${dir}/${file}`) ? fs.readFileSync(`${dir}/${file}`, 'utf8') : null;
+const hostArg = flag => (args.includes(flag) ? args[args.indexOf(flag) + 1] : 'github.com');
 if (args[0] === 'auth' && args[1] === 'status') {
-  const accounts = read('accounts');
+  const host = hostArg('--hostname');
+  const accounts = read(host === 'github.com' ? 'accounts' : `accounts-${host}`);
   if (accounts === null) process.exit(1);
-  console.log('github.com');
-  accounts.split('\n').filter(Boolean).forEach((name, i) => console.log(`  ✓ Logged in to github.com account ${name} (keyring)\n  - Active account: ${i === 0}\n`));
+  console.log(host);
+  accounts.split('\n').filter(Boolean).forEach((name, i) => console.log(`  ✓ Logged in to ${host} account ${name} (keyring)\n  - Active account: ${i === 0}\n`));
   process.exit(0);
 }
 if (args[0] === 'auth') {
-  const token = read(`token-${args[args.indexOf('-u') + 1]}`);
+  const host = hostArg('-h');
+  const user = args[args.indexOf('-u') + 1];
+  const token = read(host === 'github.com' ? `token-${user}` : `token-${host}-${user}`);
   if (token === null) process.exit(1);
   process.stdout.write(token);
   process.exit(0);
@@ -64,7 +71,7 @@ const answer = value => {
 const [path] = endpoint.split('?');
 const [, owned, below] = /^repos\/([^/]+\/[^/]+)(\/.*)?$/.exec(path) || [];
 const sees = owned ? read(`${owned.replace('/', '_')}/sees`) : null;
-if (sees !== null && !sees.split('\n').includes(process.env.GH_TOKEN || 'none')) { console.error('gh: Not Found (HTTP 404)'); process.exit(1); }
+if (sees !== null && !sees.split('\n').includes(process.env.GH_TOKEN || process.env.GH_ENTERPRISE_TOKEN || 'none')) { console.error('gh: Not Found (HTTP 404)'); process.exit(1); }
 if (owned && below === undefined) {
   if (sees === null) stop('gh: Not Found (HTTP 404)');
   console.log('{}');
@@ -519,6 +526,31 @@ tl_lacks '  and no token printed' 'token-of-' "$(out)"
 cp "$TL_TMP/account.keep" trellis.config
 git remote set-url origin "$remote"
 rm "$GH_FIXTURES/accounts" "$GH_FIXTURES/token-main" "$GH_FIXTURES/token-side"
+
+printf '\nthe account of another host (#76)\n'
+printf 'token-of-ghe' > "$GH_FIXTURES/token-ghe.example.com-acme"
+printf 'token-of-cloud' > "$GH_FIXTURES/token-acme.ghe.com-acme"
+printf 'token-of-github' > "$GH_FIXTURES/token-acme"
+state_of acme_app 3 closed
+printf '[]' > "$GH_FIXTURES/acme_app/comments-3.json"
+read_of() { grep '|repos/acme/app/issues/3|' "$GH_FIXTURES/calls.log" | head -1; }
+git remote set-url origin https://ghe.example.com/acme/app.git
+rm -f "$GH_FIXTURES/calls.log"
+status_of claim 3 > /dev/null
+tl_has 'an Enterprise Server asks the token of its host' 'auth|token|-h|ghe.example.com|-u|acme|' "$(cat "$GH_FIXTURES/calls.log")"
+tl_has '  and reads with it, as GH_ENTERPRISE_TOKEN' ' token=none enterprise=token-of-ghe' "$(read_of)"
+git remote set-url origin https://acme.ghe.com/acme/app.git
+rm -f "$GH_FIXTURES/calls.log"
+status_of claim 3 > /dev/null
+tl_has 'Enterprise Cloud with data residency asks the token of its host' 'auth|token|-h|acme.ghe.com|-u|acme|' "$(cat "$GH_FIXTURES/calls.log")"
+tl_has '  and reads with it, as GH_TOKEN' ' token=token-of-cloud' "$(read_of)"
+tl_lacks '  never the token of github.com' 'token-of-github' "$(cat "$GH_FIXTURES/calls.log")"
+git remote set-url origin git@ghe.example.com:acme/app.git
+rm -f "$GH_FIXTURES/calls.log"
+status_of claim 3 > /dev/null
+tl_lacks 'an ssh origin of another host, which may be an alias, borrows no token' 'token-of-' "$(cat "$GH_FIXTURES/calls.log")"
+git remote set-url origin "$remote"
+rm "$GH_FIXTURES/token-ghe.example.com-acme" "$GH_FIXTURES/token-acme.ghe.com-acme" "$GH_FIXTURES/token-acme"
 
 tl_eq 'a body does not ask for its dependencies' '0' "$(rm -f "$GH_FIXTURES/calls.log"; status_of check --body "$TL_TMP/good.md")"
 tl_eq '  no gh call' 'none' "$([ -f "$GH_FIXTURES/calls.log" ] && echo some || echo none)"
@@ -1381,6 +1413,15 @@ tl_has '  refuses the claim' 'an open pull request closes it: #13' "$(out)"
 offline_of 43
 printf '[{"number": 14, "body": "Closes https://github.com/acme/app/issues/43"}]' > "$off/pulls.json"
 tl_eq '  but not the URL of the same name on another host' '0' "$(status_of claim 43 --offline "$off")"
+offline_of 44
+node -e 'const fs = require("fs"); const f = process.argv[1]; const i = JSON.parse(fs.readFileSync(f)); i.repository_url = "https://api.acme.ghe.com/repos/acme/app"; fs.writeFileSync(f, JSON.stringify(i));' "$off/issue.json"
+tl_eq 'stop offline of a repository on Enterprise Cloud with data residency (#76)' '0' "$(status_of stop 44 --body-file "$TL_TMP/stop.md" --offline "$off")"
+tl_eq '  queues its comment there' 'repos/acme/app/issues/44/comments' "$(write_field 3 'w.path')"
+facts 43 'i.repository_url = "https://api.acme.ghe.com/repos/acme/app"'
+offline_of 43
+printf '[{"number": 15, "body": "Closes https://acme.ghe.com/acme/app/issues/43"}]' > "$off/pulls.json"
+tl_eq '  there, an open pull request that closes it by its URL' '1' "$(status_of claim 43 --offline "$off")"
+tl_has '  refuses the claim' 'an open pull request closes it: #15' "$(out)"
 tl_eq 'GH_OFFLINE inherited by a script that sources lib/gh.sh' 'unset' "$(GH_OFFLINE="$off" bash -c '. "$1/lib/gh.sh"; printf %s "${GH_OFFLINE:-unset}"' _ "$TRELLIS_ROOT")"
 
 rm -rf "$off"
@@ -1496,15 +1537,16 @@ unset GIT_ALLOW_PROTOCOL
 git remote set-url origin "$remote"
 
 printf '\nclose\n'
-# pr_json <n> <state> <base> <body line>...: a pull request of rologr35/fixture as GitHub holds it.
+# pr_json <n> <state> <base> <body line>...: a pull request of rologr35/fixture as GitHub holds it, on
+# github.com or on the host of PR_HOST.
 pr_json() {
   local n="$1" state="$2" base="$3"
   shift 3
   node -e '
-    const [out, n, state, base, ...lines] = process.argv.slice(1);
+    const [out, host, n, state, base, ...lines] = process.argv.slice(1);
     const merged = state === "merged";
-    require("fs").writeFileSync(out, JSON.stringify({number: Number(n), html_url: `https://github.com/rologr35/fixture/pull/${n}`, state: merged ? "closed" : state, merged, base: {ref: base}, body: lines.join("\n")}));
-  ' "$here/pr-$n.json" "$n" "$state" "$base" "$@"
+    require("fs").writeFileSync(out, JSON.stringify({number: Number(n), html_url: `https://${host}/rologr35/fixture/pull/${n}`, state: merged ? "closed" : state, merged, base: {ref: base}, body: lines.join("\n")}));
+  ' "$here/pr-$n.json" "${PR_HOST:-github.com}" "$n" "$state" "$base" "$@"
 }
 # issue_of <n> <state> [<url>] [<comments>]: an issue without labels, nor comments unless given.
 issue_of() {
@@ -1576,6 +1618,16 @@ for text in 'Closes rologr35/Fixture#12' 'closes: #12' 'Fixes https://github.com
   tl_eq "closes: $text" '0' "$(close_of 40)"
   tl_eq '  once' "$CLOSE" "$(writes)"
 done
+ghe='https://ghe.example.com/rologr35/fixture/issues'
+PR_HOST=ghe.example.com pr_json 40 merged develop 'Closes #12' "Fixes $ghe/14" 'Closes https://github.com/rologr35/fixture/issues/15'
+issue_of 12 open "$ghe/12"; issue_of 14 open "$ghe/14"; issue_of 15 open "$ghe/15"
+tl_eq 'a pull request of GitHub Enterprise (#76)' '0' "$(close_of 40)"
+tl_eq '  closes its issues by #n and by their URL on its host, not by one of github.com' 'closed closed open' "$(state_is 12) $(state_is 14) $(state_is 15)"
+PR_HOST=ghe.example.com pr_json 40 merged develop 'Closes #13'
+issue_of 13 open 'https://ghe.example.com/rologr35/x/issues/4'
+tl_eq '  an issue moved to another repository there' '0' "$(close_of 40)"
+tl_eq '  is skipped' '' "$(writes)"
+tl_has '  and named by its repository' 'is not an issue of rologr35/fixture' "$(out)"
 pr_json 40 merged develop 'Closes #12, closes #14'
 issue_of 12 open; issue_of 14 open
 tl_eq 'two issues' '0' "$(close_of 40)"

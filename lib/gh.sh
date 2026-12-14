@@ -18,13 +18,22 @@
 # label, an assignee, a state) and with `trellis lesson` (an issue, a comment, a label, a state). Each borrows the token of one account for that one gh
 # call, and the account gh has active stays as it is. The token is never printed, written or exported.
 #
-# The account of a repository of github.com is the first of these that gh holds a token of:
-#   1. the one tracker.account names, for the owner of the origin remote of <dir> only: it is read from
-#      the config of <dir> (or TRELLIS_CONFIG), and says nothing about the repository of another owner;
+# The host of the account is the one the call names (GH_REPO_HOST: an https URL of a host other than
+# github.com, an Enterprise Server or <subdomain>.ghe.com), and github.com without one. An ssh remote of
+# another host names none, since it may be a host alias, and keeps the active account. The account of a
+# repository is the first of these that gh holds a token of on that host (`gh auth token -h <host>`):
+#   1. the one tracker.account names, for the owner of the origin remote of <dir> only, on the origin's
+#      host: it is read from the config of <dir> (or TRELLIS_CONFIG), and says nothing about the
+#      repository of another owner;
 #   2. the one named like the owner;
-#   3. an owner that is no account (an organization): of the accounts gh is signed in to on github.com
-#      (`gh auth status`), the active one first, the first that repos/<owner>/<name> answers;
-# and with none, the active account, as gh would by itself.
+#   3. an owner that is no account (an organization): of the accounts gh is signed in to on that host
+#      (`gh auth status --hostname <host>`), the active one first, the first that repos/<owner>/<name>
+#      answers;
+# and with none, the active account, as gh would by itself. The token is borrowed as GH_TOKEN on
+# github.com, a subdomain of ghe.com and github.localhost, and as GH_ENTERPRISE_TOKEN on any other host,
+# an Enterprise Server, as gh reads them (`gh help environment`). GH_TOKEN, GITHUB_TOKEN, GH_HOST or
+# GH_REPO already set leave gh as it is, and so do GH_ENTERPRISE_TOKEN and GITHUB_ENTERPRISE_TOKEN on an
+# Enterprise Server.
 #
 # Neither is run in a command substitution: they set, in the caller's shell,
 #   GH_AS_OUT      what gh printed on stdout
@@ -32,8 +41,8 @@
 #   GH_AS_ACCOUNT  who was asked: "the account of tracker.account (<name>)", "the owner's account
 #                  (<owner>)", "the signed-in account (<name>)" or "the active account"
 # and return gh's exit status. gh api prints the body of an error on stdout, so GH_AS_OUT is an answer
-# only when the status is 0. The result of each lookup is kept for the run: a token per account, and
-# the account of step 3 per repository.
+# only when the status is 0. The result of each lookup is kept for the run: a token per host and account,
+# and the account of step 3 per host and repository.
 #
 # GH_OFFLINE, set to a folder by the script after it sources this file (never inherited: sourcing it
 # unsets it), is a session without gh (a cloud session, whose GitHub is its own tool):
@@ -51,9 +60,12 @@ command -v tc_get >/dev/null 2>&1 || . "$(dirname "${BASH_SOURCE[0]}")/config.sh
 GH_AS_OUT=''
 GH_AS_ERR=''
 GH_AS_ACCOUNT=''
-# One record per account looked up: "<account>\001<token or empty>\n".
+# The host whose accounts a call borrows from, and the variable that gives gh a token there (gh_as_owner).
+GH_AS_HOST='github.com'
+GH_AS_VAR='GH_TOKEN'
+# One record per account looked up: "<host>/<account>\001<token or empty>\n".
 GH_TOKEN_CACHE=$'\n'
-# One record per repository the accounts were tried on: "<owner>/<name>\001<account or empty>\n".
+# One record per repository the accounts were tried on: "<host>/<owner>/<name>\001<account or empty>\n".
 GH_FOUND_CACHE=$'\n'
 
 # gh_split <text>: the host, owner and name of a repository named as owner/repo, host/owner/repo, an
@@ -82,12 +94,21 @@ gh_split() {
 # Whether a remote is a URL: without a scheme nor a user it is a path of this machine.
 gh_is_url() { case "$1" in *://* | *@*:*) ;; *) return 1 ;; esac; }
 
-# The owner of a repository of github.com. Prints nothing for another host or for a text that does not
-# parse.
+# The owner of a repository of github.com, or of the host the call names (GH_REPO_HOST, which gh_repo
+# sets first). Prints nothing for another host or for a text that does not parse.
 gh_owner_of() {
   gh_split "$1"
-  [ "$GH_SPLIT_HOST" = 'github.com' ] || return 0
+  [ "$GH_SPLIT_HOST" = 'github.com' ] || [ "$GH_SPLIT_HOST" = "$(gh_lower "${GH_REPO_HOST:-github.com}")" ] || return 0
   printf '%s' "$GH_SPLIT_OWNER"
+}
+
+# The variable that gives gh the token of <host>: GH_TOKEN where gh reads it, GH_ENTERPRISE_TOKEN on an
+# Enterprise Server, which is every other host.
+gh_token_var() {
+  case "$1" in
+    github.com | *.ghe.com | github.localhost) printf 'GH_TOKEN' ;;
+    *) printf 'GH_ENTERPRISE_TOKEN' ;;
+  esac
 }
 
 # The owner a gh call in <dir> reads: the one of <hint> when it names a repository (-R or a pull
@@ -206,26 +227,26 @@ gh_cached() {
   return 1
 }
 
-# Sets GH_TOK to the token of <account> when gh holds one (empty otherwise), from the cache after the
-# first lookup. Not run in a command substitution: the cache would be lost with the subshell.
+# Sets GH_TOK to the token of <account> on GH_AS_HOST when gh holds one (empty otherwise), from the cache
+# after the first lookup. Not run in a command substitution: the cache would be lost with the subshell.
 gh_token_of() {
-  local account="$1" tok
-  if gh_cached "$GH_TOKEN_CACHE" "$account"; then
+  local account="$1" key="$GH_AS_HOST/$1" tok
+  if gh_cached "$GH_TOKEN_CACHE" "$key"; then
     GH_TOK="$GH_HIT"
     return 0
   fi
-  tok="$(GH_PROMPT_DISABLED=1 gh auth token -h github.com -u "$account" 2>/dev/null </dev/null)" || tok=''
-  GH_TOKEN_CACHE="$GH_TOKEN_CACHE$account"$'\001'"$tok"$'\n'
+  tok="$(GH_PROMPT_DISABLED=1 gh auth token -h "$GH_AS_HOST" -u "$account" 2>/dev/null </dev/null)" || tok=''
+  GH_TOKEN_CACHE="$GH_TOKEN_CACHE$key"$'\001'"$tok"$'\n'
   GH_TOK="$tok"
 }
 
 gh_lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 
-# The accounts gh is signed in to on github.com, one per line, the active one first: asked first, it is
+# The accounts gh is signed in to on GH_AS_HOST, one per line, the active one first: asked first, it is
 # the one kept for a repository every account sees. `gh auth status` fails when any account has a
 # problem and still lists the rest, so its exit status says nothing.
 gh_accounts() {
-  GH_PROMPT_DISABLED=1 gh auth status --hostname github.com 2>&1 </dev/null | awk '
+  GH_PROMPT_DISABLED=1 gh auth status --hostname "$GH_AS_HOST" 2>&1 </dev/null | awk '
     function keep() { if (name != "") { if (active) first = first name "\n"; else others = others name "\n" } name = ""; active = 0 }
     /Logged in to|Failed to log in to/ {
       keep()
@@ -245,7 +266,7 @@ gh_find_account() {
   local owner="$1" account key refusal
   GH_FOUND=''
   [ "$(gh_lower "${GH_REPO_PATH%%/*}")" = "$(gh_lower "$owner")" ] || return 0
-  key="$(gh_lower "$GH_REPO_PATH")"
+  key="$GH_AS_HOST/$(gh_lower "$GH_REPO_PATH")"
   if gh_cached "$GH_FOUND_CACHE" "$key"; then
     GH_FOUND="$GH_HIT"
     return 0
@@ -256,7 +277,7 @@ gh_find_account() {
     gh_token_of "$account"
     [ -n "$GH_TOK" ] || continue
     # What the try says is only matched here, never printed: it may hold the token.
-    if refusal="$(GH_TOKEN="$GH_TOK" GH_PROMPT_DISABLED=1 gh api "repos/$GH_REPO_PATH" \
+    if refusal="$(env "$GH_AS_VAR=$GH_TOK" GH_PROMPT_DISABLED=1 gh api "repos/$GH_REPO_PATH" \
          ${GH_REPO_HOST:+--hostname "$GH_REPO_HOST"} 2>&1 >/dev/null </dev/null)"; then
       GH_FOUND="$account"
       break
@@ -273,9 +294,12 @@ gh_find_account() {
 # gh_account_for <dir> <owner>: the account a call about a repository of <owner> borrows (the head of
 # this file says which), its token in GH_TOK (empty for the active one) and its name in GH_AS_ACCOUNT.
 gh_account_for() {
-  local dir="$1" owner="$2" named
+  local dir="$1" owner="$2" named origin
   named="$(cd "$dir" 2>/dev/null && tc_get tracker.account)"
-  if [ -n "$named" ] && [ "$(gh_lower "$(gh_owner "$dir")")" = "$(gh_lower "$owner")" ]; then
+  origin="$(git -C "$dir" remote get-url origin 2>/dev/null)" || origin=''
+  gh_split "$origin"
+  if [ -n "$named" ] && [ "$GH_SPLIT_HOST" = "$GH_AS_HOST" ] \
+     && [ "$(gh_lower "$(gh_owner "$dir")")" = "$(gh_lower "$owner")" ]; then
     gh_token_of "$named"
     if [ -n "$GH_TOK" ]; then
       GH_AS_ACCOUNT="the account of tracker.account ($named)"
@@ -303,14 +327,17 @@ gh_as_owner() {
   GH_AS_OUT=''
   GH_AS_ERR=''
   GH_AS_ACCOUNT='the active account'
-  if [ -z "${GH_TOKEN:-}${GITHUB_TOKEN:-}${GH_HOST:-}${GH_REPO:-}" ] && [ -n "$owner" ] \
-     && command -v gh >/dev/null 2>&1; then
+  GH_AS_HOST="$(gh_lower "${GH_REPO_HOST:-github.com}")"
+  GH_AS_VAR="$(gh_token_var "$GH_AS_HOST")"
+  local chosen="${GH_TOKEN:-}${GITHUB_TOKEN:-}${GH_HOST:-}${GH_REPO:-}"
+  [ "$GH_AS_VAR" = GH_TOKEN ] || chosen="$chosen${GH_ENTERPRISE_TOKEN:-}${GITHUB_ENTERPRISE_TOKEN:-}"
+  if [ -z "$chosen" ] && [ -n "$owner" ] && command -v gh >/dev/null 2>&1; then
     gh_account_for "$dir" "$owner"
     tok="$GH_TOK"
   fi
   errfile="$(mktemp "${TMPDIR:-/tmp}/trellis-gh.XXXXXX" 2>/dev/null)" || errfile=
   if [ -n "$tok" ]; then
-    GH_AS_OUT="$(cd "$dir" 2>/dev/null && GH_TOKEN="$tok" GH_PROMPT_DISABLED=1 gh "$@" 2>"${errfile:-/dev/null}" </dev/null)"
+    GH_AS_OUT="$(cd "$dir" 2>/dev/null && env "$GH_AS_VAR=$tok" GH_PROMPT_DISABLED=1 gh "$@" 2>"${errfile:-/dev/null}" </dev/null)"
   else
     GH_AS_OUT="$(cd "$dir" 2>/dev/null && GH_PROMPT_DISABLED=1 gh "$@" 2>"${errfile:-/dev/null}" </dev/null)"
   fi

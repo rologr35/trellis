@@ -100,6 +100,8 @@ jobs:
       - name: close when the head is protected
         env:
           GH_TOKEN: ${{ github.token }}
+          # gh reads GH_ENTERPRISE_TOKEN on an Enterprise Server, GH_TOKEN on github.com and ghe.com.
+          GH_ENTERPRISE_TOKEN: ${{ github.token }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           NUMBER: ${{ github.event.pull_request.number }}
         run: bash "$RUNNER_TEMP/trellis/scripts/protected-head-ci.sh"

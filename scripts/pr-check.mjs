@@ -1,5 +1,6 @@
 // The judgment of `trellis pr-check` (scripts/pr-check.sh holds the contract).
-//   node pr-check.mjs <body|commit> <file> <has-setback:true|false> <branch|-> <loosened:true|false> <cycle head|-> <message file> <issue|->
+//   node pr-check.mjs <body|commit> <file> <has-setback:true|false> <branch|-> <loosened:true|false> <cycle head|-> <message file> <issue|-> <owner/repo|-> <host|->
+// The repository and its host are the ones whose issues a body closes by owner/repo#n or by URL.
 // The message file is written when the shape of a commit is judged: the message as git will write it.
 
 import {readFileSync, writeFileSync} from 'node:fs';
@@ -8,7 +9,7 @@ import {LESSON, PR_SECTIONS, localeOf, requiredSections} from '../lib/locale.mjs
 import {styleMisses} from '../lib/style.mjs';
 import {closedIssues, itemsOf, kindOf, lessonsOf, readBody, sectionOf, withoutLessons} from './issue-close.mjs';
 
-const [, , mode, file, hasSetback, branchArg, loosened, cycleArg, messageFile, issueArg] = process.argv;
+const [, , mode, file, hasSetback, branchArg, loosened, cycleArg, messageFile, issueArg, repoArg = '-', hostArg = '-'] = process.argv;
 const branch = branchArg === '-' ? '' : branchArg;
 // The issue of --issue, which stands in place of the one the branch names.
 const given = issueArg === '-' ? '' : issueArg;
@@ -73,7 +74,7 @@ if (mode === 'commit') {
     }
   }
   if (given || cycleArg !== '-') {
-    const closed = closedIssues(body);
+    const closed = repoArg === '-' ? closedIssues(body) : closedIssues(body, repoArg, hostArg === '-' ? 'github.com' : hostArg);
     // A branch whose shape does not start with a number does not say which issue is its own.
     const own = given || /^(\d+)-/.exec(cycleArg)?.[1];
     if (own ? !closed.includes(Number(own)) : closed.length === 0) {

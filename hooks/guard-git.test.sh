@@ -7,20 +7,22 @@ stubs="$TL_TMP/stubs"
 mkdir -p "$stubs"
 # gh answers only `api`, as in a cloud session, where the rest is refused with the text below. It answers
 # from files: the state of an issue, the base of a pull request, and the bases of the open ones of a
-# branch. Each call is logged with the token it ran with (fake values), `need-<n>` makes a pull request
-# visible to that token only, `where-<n>` is the only repository that has it, and `auth token -u <user>`
-# prints token-<user> or fails, as gh does for an account that is not signed in. `auth status` lists the
+# branch. Each call is logged with the token it ran with (fake values; GH_ENTERPRISE_TOKEN as enterprise=,
+# when set), `need-<n>` makes a pull request visible to that token only, `where-<n>` is the only repository
+# that has it, and `auth token -u <user>` prints token-<user> or fails, as gh does for an account that is
+# not signed in; with `-h <host>` of a host other than github.com, token-<host>-<user>. `auth status` lists the
 # accounts of `accounts` (a name per line, `active` or `broken` after it) in the shape of gh's, or fails
 # without it. A repository answers the tokens of `sees-<owner>_<name>`, and `probe-leaks` makes a refusal
 # of one print the token; `probe-error-<token>` is what a try of that token fails with. An error has its body on stdout, as that of gh api has.
 cat > "$stubs/gh" <<'GH'
 #!/bin/sh
 tok="${GH_TOKEN:-none}"
-printf '%s %s token=%s\n' "$1" "$2" "$tok" >> "$GH_FIXTURES/calls.log"
+printf '%s %s token=%s%s\n' "$1" "$2" "$tok" "${GH_ENTERPRISE_TOKEN:+ enterprise=$GH_ENTERPRISE_TOKEN}" >> "$GH_FIXTURES/calls.log"
 fail() { echo '{"message":"Not Found"}'; echo "$1" >&2; exit 1; }
 if [ "$1 $2" = 'auth token' ]; then
-  user=''; prev=''
-  for a in "$@"; do [ "$prev" = -u ] && user="$a"; prev="$a"; done
+  user=''; host=github.com; prev=''
+  for a in "$@"; do [ "$prev" = -u ] && user="$a"; [ "$prev" = -h ] && host="$a"; prev="$a"; done
+  [ "$host" = github.com ] || user="$host-$user"
   cat "$GH_FIXTURES/token-$user" 2>/dev/null || exit 1
   exit 0
 fi
@@ -950,7 +952,7 @@ set_origin https://gitlab.com/acme/thing.git
 reset
 verdict 'gh pr merge 12' >/dev/null
 tl_has 'another host is asked as the active account' 'repos/acme/thing/pulls/12 token=none' "$(calls)"
-tl_lacks 'and no token is looked up' 'auth token' "$(calls)"
+tl_lacks '  with no token of github.com nor of its host, which gh does not hold (#76)' 'enterprise=' "$(calls)"
 set_origin ''
 reset
 verdict 'gh pr merge 12' >/dev/null

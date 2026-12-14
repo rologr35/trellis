@@ -26,7 +26,11 @@
 # locally the head is the checked-out branch and the base is assumed to be the integration branch.
 # With --issue <n> a body is judged as the one of the cycle pull request of #n, whatever the branch and
 # the base: it is how a text is checked from outside its branch. It needs tracker.kind = github. The
-# ratchet's escape stays the one of the checked-out branch.
+# ratchet's escape stays the one of the checked-out branch. The issue is closed by `Closes #n`, by
+# owner/repo#n of its repository, or by its URL on the repository's host: in GitHub Actions the one of
+# GITHUB_REPOSITORY and GITHUB_SERVER_URL, elsewhere the one of the origin remote (an https or ssh URL;
+# an ssh remote of a host other than github.com, a local path, no origin or GH_REPO set name none, and
+# then only `Closes #n` closes it).
 # A commit: `type(scope): message (#n)` on the first line when tracker.kind = github, the same
 # without (#n) otherwise; on an issue branch <n>-..., the #n is that issue, and with --issue the #n is the one given,
 # whatever the branch. Merge, revert, fixup!
@@ -42,6 +46,7 @@ set -uo pipefail
 TRELLIS_ROOT="${TRELLIS_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 # shellcheck source=../lib/config.sh
 . "$TRELLIS_ROOT/lib/config.sh"
+. "$TRELLIS_ROOT/lib/gh.sh"
 # shellcheck source=../lib/project-check.sh
 . "$TRELLIS_ROOT/lib/project-check.sh"
 
@@ -86,10 +91,24 @@ if [ "$(tc_get tracker.kind)" = 'github' ] && [ "$base" = "$integration" ] && [ 
   cycle="$head"
 fi
 
+# The repository whose issues the body closes, and its host: '-' for none.
+own_repo='-' own_host='-'
+if [ -n "${GITHUB_REPOSITORY:-}" ] && [ -n "${GITHUB_SERVER_URL:-}" ]; then
+  own_repo="$GITHUB_REPOSITORY"
+  own_host="${GITHUB_SERVER_URL#*://}"
+  own_host="${own_host%%/*}"
+else
+  gh_repo .
+  if [ "$GH_REPO_PATH" != '{owner}/{repo}' ]; then
+    own_repo="$GH_REPO_PATH"
+    own_host="${GH_REPO_HOST:-github.com}"
+  fi
+fi
+
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/trellis-pr-check.XXXXXX")" || exit 1
 trap 'rm -rf "$tmp"' EXIT
 status=0
-node "$TRELLIS_ROOT/scripts/pr-check.mjs" "$mode" "$file" "$setback" "${branch:--}" "${loosened:-false}" "$cycle" "$tmp/message" "$issue" || status=$?
+node "$TRELLIS_ROOT/scripts/pr-check.mjs" "$mode" "$file" "$setback" "${branch:--}" "${loosened:-false}" "$cycle" "$tmp/message" "$issue" "$own_repo" "$own_host" || status=$?
 [ "$setback" = false ] || exit "$status"
 if [ "$mode" = 'body' ]; then
   bash "$TRELLIS_ROOT/scripts/private-names.sh" --file "$file" || status=1
