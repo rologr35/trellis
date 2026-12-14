@@ -539,6 +539,20 @@ rm -f "$GH_FIXTURES/calls.log"
 status_of claim 3 > /dev/null
 tl_has 'an Enterprise Server asks the token of its host' 'auth|token|-h|ghe.example.com|-u|acme|' "$(cat "$GH_FIXTURES/calls.log")"
 tl_has '  and reads with it, as GH_ENTERPRISE_TOKEN' ' token=none enterprise=token-of-ghe' "$(read_of)"
+printf 'side\n' > "$GH_FIXTURES/accounts-ghe.example.com"
+printf 'token-of-ghe-side' > "$GH_FIXTURES/token-ghe.example.com-side"
+printf 'token-of-ghe-side\n' > "$GH_FIXTURES/acme_app/sees"
+mv "$GH_FIXTURES/token-ghe.example.com-acme" "$TL_TMP/token-acme-aside"
+# A program run with the token as an argument shows it to `ps`: env is logged to see that none is.
+printf '#!/bin/sh\necho "$*" >> "%s/env.log"\nexec /usr/bin/env "$@"\n' "$GH_FIXTURES" > "$stubs/env"
+chmod +x "$stubs/env"
+rm -f "$GH_FIXTURES/calls.log"
+status_of claim 3 > /dev/null
+tl_has '  an organization there is tried with the accounts of that host' 'auth|status|--hostname|ghe.example.com|' "$(cat "$GH_FIXTURES/calls.log")"
+tl_has '  and read with the one that sees it' ' token=none enterprise=token-of-ghe-side' "$(read_of)"
+tl_lacks '  no program gets the token as an argument' 'token-of-' "$(cat "$GH_FIXTURES/env.log" 2>/dev/null)"
+rm "$stubs/env" "$GH_FIXTURES/accounts-ghe.example.com" "$GH_FIXTURES/token-ghe.example.com-side" "$GH_FIXTURES/acme_app/sees"
+mv "$TL_TMP/token-acme-aside" "$GH_FIXTURES/token-ghe.example.com-acme"
 git remote set-url origin https://acme.ghe.com/acme/app.git
 rm -f "$GH_FIXTURES/calls.log"
 status_of claim 3 > /dev/null

@@ -102,6 +102,18 @@ gh_owner_of() {
   printf '%s' "$GH_SPLIT_OWNER"
 }
 
+# gh_with <token> <arguments of gh>: gh run with <token> in GH_AS_VAR, by an assignment and not as an
+# argument of a program (env), which `ps` would show.
+gh_with() {
+  local tok="$1"
+  shift
+  if [ "$GH_AS_VAR" = GH_TOKEN ]; then
+    GH_TOKEN="$tok" GH_PROMPT_DISABLED=1 gh "$@"
+  else
+    GH_ENTERPRISE_TOKEN="$tok" GH_PROMPT_DISABLED=1 gh "$@"
+  fi
+}
+
 # The variable that gives gh the token of <host>: GH_TOKEN where gh reads it, GH_ENTERPRISE_TOKEN on an
 # Enterprise Server, which is every other host.
 gh_token_var() {
@@ -277,7 +289,7 @@ gh_find_account() {
     gh_token_of "$account"
     [ -n "$GH_TOK" ] || continue
     # What the try says is only matched here, never printed: it may hold the token.
-    if refusal="$(env "$GH_AS_VAR=$GH_TOK" GH_PROMPT_DISABLED=1 gh api "repos/$GH_REPO_PATH" \
+    if refusal="$(gh_with "$GH_TOK" api "repos/$GH_REPO_PATH" \
          ${GH_REPO_HOST:+--hostname "$GH_REPO_HOST"} 2>&1 >/dev/null </dev/null)"; then
       GH_FOUND="$account"
       break
@@ -337,7 +349,7 @@ gh_as_owner() {
   fi
   errfile="$(mktemp "${TMPDIR:-/tmp}/trellis-gh.XXXXXX" 2>/dev/null)" || errfile=
   if [ -n "$tok" ]; then
-    GH_AS_OUT="$(cd "$dir" 2>/dev/null && env "$GH_AS_VAR=$tok" GH_PROMPT_DISABLED=1 gh "$@" 2>"${errfile:-/dev/null}" </dev/null)"
+    GH_AS_OUT="$(cd "$dir" 2>/dev/null && gh_with "$tok" "$@" 2>"${errfile:-/dev/null}" </dev/null)"
   else
     GH_AS_OUT="$(cd "$dir" 2>/dev/null && GH_PROMPT_DISABLED=1 gh "$@" 2>"${errfile:-/dev/null}" </dev/null)"
   fi
