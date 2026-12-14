@@ -24,10 +24,14 @@
 # repository of trellis, which runs from its own tree, the plugin not installed; Claude Code older than the minimum; node missing while hooks are active;
 # ANTHROPIC_API_KEY exported (the subscription stops being used and every token is billed as API
 # usage, silently, so it is a FAIL and not a warning); a branch that is neither the integration
-# branch, the release branch nor an issue branch; a [command] secretScan configured and missing;
+# branch, the release branch, a git.protected branch nor an issue branch; a [command] secretScan configured and missing;
 # a [toolchain] envFile missing; with tracker.kind = github, a `gh auth status` that fails (it fails when
 # any account of gh has a problem, not only the active one, and offline).
-# warn: a rung with pr = true that no file under .github/workflows/ runs (it holds the command's
+# warn: hooks.hygiene = off, with the count of findings of `trellis hygiene` (none: set it back to
+# staged; hygiene that does not finish: run it); a hook of git.hooksPath whose code, comments aside,
+# does not read command.preCommit, hooks.hygiene or git.protected while the config writes it, or a
+# pre-commit that reads the first two from the working tree and not from the staged config;
+# a rung with pr = true that no file under .github/workflows/ runs (it holds the command's
 # run text, or its ci text when set: a plain substring search, so a folded `run: >-`, a comment or
 # a commented-out step is misjudged, and `npm test` is found inside `pnpm test`; a hint, not a
 # parser); .github/workflows/trellis.yml that does not name consumer-closed.yml, with tracker.kind =
@@ -127,7 +131,7 @@ else
   missing_commands=''
   for name in $(tc_all command.check) $(tc_get command.secretScan) $(tc_get command.install) $(tc_get command.notify) \
     $(tc_get command.pullRequestCheck) $(tc_get command.issueCheck) $(tc_get command.commitCheck) \
-    $(tc_get command.doctorCheck); do
+    $(tc_get command.doctorCheck) $(tc_all command.preCommit); do
     [ -n "$(tc_get "command.$name.run")" ] || missing_commands="$missing_commands $name"
   done
   for rung in $(tc_subsections rung); do
@@ -284,6 +288,40 @@ else
   fail "core.hooksPath is $hooks_path, expected $hooks_expected"
 fi
 
+# A hook of git.hooksPath older than a key the config sets: `trellis update` does not rewrite them.
+# stale_hook <hook> <key> [<marker>]: a line of the hook that is not a comment lacks the key, or the
+# marker of reading it from the staged config.
+stale_hook() {
+  local code
+  [ -f "$top/$hooks_expected/$1" ] || return 0
+  code="$(grep -v '^[[:space:]]*#' "$top/$hooks_expected/$1")"
+  if ! printf '%s\n' "$code" | grep -qF "$2"; then
+    warn "$hooks_expected/$1 does not read $2: take it again from templates/githooks/"
+  elif [ -n "${3:-}" ] && ! printf '%s\n' "$code" | grep -qF "$3"; then
+    warn "$hooks_expected/$1 reads $2 from the working tree, not the staged config: take it again from templates/githooks/"
+  fi
+}
+[ -z "$(tc_all command.preCommit)" ] || stale_hook pre-commit command.preCommit 'git show :trellis.config'
+[ "$(tc_get hooks.hygiene)" != off ] || stale_hook pre-commit hooks.hygiene 'git show :trellis.config'
+integration_branch="$(tc_get git.integrationBranch)"
+release_branch="$(tc_get git.releaseBranch)"
+if tc_written git.protected | grep -qvxF -e "$integration_branch" -e "$release_branch" -e ''; then
+  stale_hook pre-push git.protected
+fi
+if [ "$(tc_get hooks.hygiene)" = off ]; then
+  if ! command -v node >/dev/null 2>&1; then
+    warn 'hooks.hygiene = off: the pre-commit leaves out trellis hygiene (node not found to count its findings)'
+  else
+    findings="$(cd "$top" && node "$TRELLIS_ROOT/hygiene/hygiene.mjs" 2>/dev/null |
+      sed -n -e 's/^hygiene: ok$/0/p' -e 's/^hygiene: \([0-9][0-9]*\) finding(s)$/\1/p')"
+    case "$findings" in
+      0) warn 'hooks.hygiene = off: trellis hygiene has no findings: set it back to staged' ;;
+      '') warn 'hooks.hygiene = off: the pre-commit leaves out trellis hygiene, which did not finish here: run it' ;;
+      *) warn "hooks.hygiene = off: the pre-commit leaves out trellis hygiene, which has $findings finding(s); back to staged when they are fixed" ;;
+    esac
+  fi
+fi
+
 if command -v node >/dev/null 2>&1; then
   ok "node $(version_of node)"
 elif [ "$plugin_installed" = true ] || [ "$copy" = true ] || [ -n "$hooks_path" ]; then
@@ -398,10 +436,12 @@ if [ -z "$branch" ]; then
   fail 'detached HEAD'
 elif [ "$branch" = "$integration" ] || [ "$branch" = "$release" ]; then
   ok "branch $branch"
+elif tc_all git.protected | grep -qxF -- "$branch"; then
+  ok "branch $branch (protected)"
 elif [[ "$branch" =~ $issue_regex ]]; then
   ok "branch $branch (issue branch)"
 else
-  fail "branch $branch is neither $integration, $release nor an issue branch ($issue_regex)"
+  fail "branch $branch is neither $integration, $release, a git.protected branch nor an issue branch ($issue_regex)"
 fi
 
 dirty_count="$(git status --porcelain -uall 2>/dev/null | grep -c '')"

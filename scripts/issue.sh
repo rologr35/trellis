@@ -110,8 +110,10 @@
 # pull request. With actions in the section After merging, each issue first gets the label
 # pending-actions, created when the repository lacks it, and one comment with them, whose first line
 # marks the pull request; then, whatever is pending, it is closed. The mark makes a rerun harmless: it
-# writes neither the comment nor the label again. --done only takes the label off. A failure on one
-# issue leaves it open and goes on with the next.
+# writes neither the comment nor the label again. With issue.pendingActions = off it writes neither,
+# prints the actions under a line that says so, for the project's own list (in GitHub Actions, also
+# to the summary of the job, so that a merge made on GitHub leaves them where a person sees them), and closes. --done only
+# takes the label off. A failure on one issue leaves it open and goes on with the next.
 #
 # GitHub is asked through REST, as an account that sees the repository (lib/gh.sh).
 #
@@ -712,6 +714,15 @@ close_issues() {
   make_tmp || return 1
   printf '%s' "$GH_AS_OUT" > "$ISSUE_TMP/pr.json"
   answer="$(node "$TRELLIS_ROOT/scripts/issue-close.mjs" pr "$ISSUE_TMP/pr.json" "$ISSUE_TMP/comment")" && [ -n "$answer" ] || return 1
+  if [ "$(tc_get issue.pendingActions)" = off ] && [ -s "$ISSUE_TMP/comment" ] && [ "$done" = false ]; then
+    printf 'issue close: #%s left actions pending, for the project'"'"'s own list (issue.pendingActions = off):\n' "$pr"
+    sed 1d "$ISSUE_TMP/comment"
+    if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+      { printf '#%s left actions pending, for the project'"'"'s own list (issue.pendingActions = off):\n' "$pr"
+        sed 1d "$ISSUE_TMP/comment"; } >> "$GITHUB_STEP_SUMMARY"
+    fi
+    : > "$ISSUE_TMP/comment"
+  fi
   while IFS= read -r n <&4; do
     if [ -z "$repo" ]; then repo="$n"; continue; fi
     count=$((count + 1))

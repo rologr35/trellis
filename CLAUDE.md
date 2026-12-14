@@ -68,22 +68,22 @@ A conflict in a `CLAUDE.md`, a rule or a skill is resolved from the branch's own
 
 ### Plans
 
-- Before proposing a plan, the `trellis-plan-reviewer` agent checks it in a clean context, with the request it answers: its verdict goes with the proposal, and each of its points as corrected or rejected, with the reason.
+- Before proposing a plan, the `trellis-plan-reviewer` agent checks it in a clean context, with the request it answers: its verdict goes with the proposal, and each of its points as corrected or rejected, with the reason. A draft whose findings were fixed is reviewed again, in a clean context, until a round is clean, at most three rounds.
 - No plan lives in a folder git ignores. Business context goes to `docs/`.
 - What is learned from the code goes to the `CLAUDE.md` or the rule closest to that code, at the height of the concept.
 - A plan that changes the model a kind of work runs on (a class, a gate, an agent) is written after reading every guard that enforces that pairing, at the claim and at the commit (a hook of the settings, a git hook, a check the config names), and names each one, or says there is none.
 
 ### Cycle
 
-- The approved plan lives in the issue, written from the mould (`.trellis/templates/en/issue.md`) and created with `trellis issue create --title <t> --body-file <file>`, which checks it and labels it with its complexity (S, M or L, as the mould defines them: a gate never raises it).
+- The approved plan lives in the issue, written from the mould (`.trellis/templates/en/issue.md`) and created with `trellis issue create --title <t> --body-file <file>`, which checks it and labels it by complexity (S, M or L, per the mould: a gate never raises it).
 - The body of an issue is never edited. A change of the plan is a comment headed `## Amendment (<date>)`, with the sections it replaces, whole, as `###` headings.
-- An issue is worked with `/trellis-work <n>`: at pick-up `trellis issue check <n>` passes (with `--print`, the plan in force), and the integration branch is fetched before the body is written: a claim about it is checked there.
-- An issue without a plan (a symptom, a lesson) is legitimate. It is created with `gh issue create` or `gh issue new`, which a guard wants after a search of the backlog, unclassed, and gets its plan later, as an amendment with the five sections and the complexity line.
+- An issue is worked with `/trellis-work <n>`: at pick-up `trellis issue check <n>` passes (with `--print`, the plan in force), and the integration branch is fetched before writing the body: a claim about it is checked there.
+- An issue without a plan (a symptom, a lesson) is legitimate. It is created with `gh issue create` or `gh issue new`, which a guard wants after searching the backlog, unclassed, and gets its plan later, as an amendment with the five sections and the complexity line.
 - What a piece of work leaves for another issue goes through `trellis issue follow-up`.
 - A pull request opens as a draft. `trellis-plan-check` runs, then `gh pr ready`; an S that only touches Markdown and names no gate skips it.
 - Its body carries `Closes #<n>`, one line `Lesson:` (`none`, `local: <what>` or `framework: <what>`), **Before merging** and **After merging**, each `none` or a list.
 - A merge goes through `/trellis-merge <pr>`.
-- What merged work left undone: `gh issue list --state closed --label pending-actions`.
+- What merged work left undone: `gh issue list --state closed --label pending-actions` (or the project's own list, with `issue.pendingActions = off`).
 
 ### Releases
 

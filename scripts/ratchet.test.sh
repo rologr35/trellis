@@ -276,6 +276,35 @@ from issue.class label
 tl_eq 'a change that leaves it passes' '0' "$(to label)"
 tl_eq '  and back passes' '0' "$(to line)"
 from issue.class
+from hooks.hygiene
+tl_eq 'hooks.hygiene to off is refused' '1' "$(to off)"
+tl_has '  naming it' 'hooks.hygiene goes to off' "$(cat "$OUT")"
+tl_eq 'its default written passes' '0' "$(to staged)"
+from hooks.hygiene off
+tl_eq 'a change that leaves it passes' '0' "$(to off)"
+tl_eq '  and back passes' '0' "$(to staged)"
+from hooks.hygiene
+from command.preCommit
+git config -f trellis.config command.fresh.run 'true'
+tl_eq 'a first command.preCommit passes' '0' "$(to own)"
+tl_eq 'a name absent from the base, with its run, is new' '0' "$(to fresh)"
+git config -f trellis.config --unset command.fresh.run
+from command.preCommit own other
+tl_eq 'one more passes' '0' "$(to own other third)"
+tl_eq 'a name that goes is refused' '1' "$(to own)"
+tl_has '  naming it' 'command.preCommit drops other' "$(cat "$OUT")"
+tl_eq 'all of them going too' '1' "$(to)"
+git config -f trellis.config command.own.run 'npm run lint'
+from command.preCommit own
+key=command.own.run
+tl_eq 'the run of one it names changed is refused' '1' "$(to true)"
+tl_has '  naming it' 'changes the run of command.preCommit own' "$(cat "$OUT")"
+git config -f trellis.config --unset command.own.run
+from command.preCommit own
+key=command.own.run
+tl_eq 'a run where the base named one without it is judged' '1' "$(to 'npm run lint')"
+git config -f trellis.config --unset command.own.run
+from command.preCommit
 for name in pullRequestCheck issueCheck commitCheck; do
   from "command.$name"
   tl_eq "a first command.$name passes" '0' "$(to own)"

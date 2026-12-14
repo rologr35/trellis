@@ -74,7 +74,7 @@ gh api -X PATCH 'repos/{owner}/{repo}/pulls/<pr>' -F body=@<body file> --jq .htm
 1. `/code-review high` on the pull request when the class is M or L or the plan names a gate.
 2. `trellis-plan-check`, with the number of the issue, the branch, and the text of the body and of the plan in its prompt. An S that only touches Markdown and names no gate skips it.
 
-Each finding is verified against the code, and fixed or rejected with the reason in the body. After a fix, the rungs run again.
+Each finding is verified against the code, and fixed or rejected with the reason in the body. After a fix, the rungs run again, and the same review runs again in a clean context on the diff of the fix, with its round in the prompt, until a round has no finding that holds. At most three rounds: a third that still finds something is a stop, or with a person present a question, never a ready pull request. The body says the rounds and the count of each.
 
 ## 7. Ready
 
