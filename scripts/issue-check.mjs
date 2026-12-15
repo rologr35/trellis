@@ -239,7 +239,7 @@ function itemsOf(group) {
 /** Whether a section says nothing: only blanks, comments, placeholders, a label or the list it opens. */
 function isEmpty(lines) {
   const dropped = new Set();
-  for (const label of [L.dependsOn, L.outOfScope]) {
+  for (const label of [L.dependsOn, L.outOfScope, L.discarded, L.spend]) {
     for (const group of labelled(lines, label)) for (let i = group.start; i < group.end; i++) dropped.add(i);
   }
   const label = new RegExp(`(?:\\*\\*|__)?${escape(L.newFiles)}(?:\\*\\*|__)?\\s*:`, 'g');
@@ -375,15 +375,18 @@ function judgeBranch(plan) {
   return [...new Set(misses)];
 }
 
-/** What a run without a person cannot take of a plan: its gates and what it needs. */
+/** The text of each list a label opens, on one line. */
+const valuesOf = (lines, label) => labelled(lines, label).map(group => [group.inline, ...group.lines.map(l => l.text.trim())].filter(Boolean).join(' '));
+
+/** What a run without a person cannot take of a plan: its gates, what it needs and what it adds to the bill. */
 function attended(plan) {
   const gates = gatesOf(plan) ?? [];
-  const needs = labelled(plan.sections.flatMap(s => s.lines), L.needs)
-    .map(group => [group.inline, ...group.lines.map(l => l.text.trim())].filter(Boolean).join(' '))
-    .filter(text => !L.none.test(text));
+  const needs = valuesOf(plan.sections.flatMap(s => s.lines), L.needs).filter(text => !L.none.test(text));
+  const spend = valuesOf(sectionOf(plan, L.sections[1]), L.spend).map(text => written(text).trim()).filter(text => text !== '' && !L.none.test(text));
   return [
     ...(gates.length ? [`${L.gates}: ${gates.join(', ')}`] : []),
     ...needs.map(text => `${L.needs}: ${text}`),
+    ...spend.map(text => `${L.spend}: ${text}`),
     ...(namesAFile(sectionOf(plan, L.sections[2])) ? [] : ['a run ends in a pull request, and the plan names no file to change']),
   ];
 }
@@ -461,6 +464,37 @@ function withoutReferences(lines) {
   return out.join('\n');
 }
 
+/**
+ * The evidence of a discarded option: the probe word, a command in backticks and a result after it with
+ * a letter or a digit; or an https:// link with a dot in its host.
+ */
+const EVIDENCE = new RegExp(`(?:^|[^\\p{L}])${escape(L.evidence)}(?:\\*\\*|__)?\\s*:(?:\\*\\*|__)?\\s*(?:${escape(L.probe)}(?![\\p{L}])\\s*:?\\s*\`[^\`\\n]+\`[^\\p{L}\\p{N}]*?[\\p{L}\\p{N}]|https:\\/\\/[^\\s/.]+\\.[^\\s/.]+)`, 'u');
+
+/**
+ * What Approved plan lacks of what it discards and what it adds to the bill: one `Spend:` line, and a
+ * `Discarded:` list whose items, when it is not none, each carry their evidence.
+ */
+function judgeSpend(plan) {
+  const name = L.sections[1];
+  const lines = sectionOf(plan, name);
+  if (plan.sections.filter(s => s.name === name).length !== 1) return [];
+  const misses = [];
+  const spend = valuesOf(lines, L.spend).filter(text => /[\p{L}\p{N}]/u.test(written(text)));
+  if (spend.length === 0) misses.push(`${name} has no line \`${L.spend}: ${L.noGates}\`, or what the plan adds to the bill`);
+  if (spend.length > 1) misses.push(`${name} has ${spend.length} lines \`${L.spend}:\`, and it has one`);
+  const lists = labelled(lines, L.discarded);
+  if (lists.length === 0) misses.push(`${name} has no list \`${L.discarded}: ${L.noGates}\`, or the options it discards, each with its ${L.evidence}`);
+  for (const group of lists) {
+    const items = itemsOf(group).map(written).map(item => item.trim()).filter(Boolean);
+    if (items.length === 0) misses.push(`${name} has no list \`${L.discarded}: ${L.noGates}\`, or the options it discards, each with its ${L.evidence}`);
+    if (items.length === 1 && L.none.test(items[0])) continue;
+    for (const item of items) {
+      if (!EVIDENCE.test(item)) misses.push(`${L.discarded}: "${item.split('\n')[0]}" has no ${L.evidence}: a ${L.probe} with its command in backticks and its result, or an https:// link`);
+    }
+  }
+  return misses;
+}
+
 /** What the plan lacks: one message per miss. */
 function judge(plan, lines) {
   const misses = [];
@@ -481,6 +515,8 @@ function judge(plan, lines) {
       if (!source.test(written(item))) misses.push(`${L.outOfScope}: "${item.split('\n')[0]}" has no ${L.source}`);
     }
   }
+
+  misses.push(...judgeSpend(plan));
 
   if (byLabel) {
     if (plan.labels?.length === 0) misses.push('the issue has no label S, M or L');
