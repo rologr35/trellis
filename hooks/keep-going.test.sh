@@ -44,6 +44,8 @@ tl_eq 'a phrase inside a word does not' '' "$(stop s1 'It should include the tes
 tl_eq 'a message that asks nothing passes' '' "$(stop s1 'All steps are done and the pull request is ready.')"
 tl_eq 'a Needs: line passes' '' "$(stop s1 "$(printf 'Stopped at the deploy.\nNeeds: a person runs the migration in production.\nShall I wait?')")"
 tl_eq 'a Necesita: line passes' '' "$(stop s1 "$(printf 'Parado en el deploy.\n**Necesita:** una persona corre la migración.\n¿Sigo?')")"
+tl_eq 'a Needs: none line does not count' block "$(blocks "$(stop s1 "$(printf '**Done:** the parser\n**Needs:** none\nShall I push?')")")"
+tl_eq 'nor Necesita: nada, nor an empty one' 'block|block' "$(blocks "$(stop s1 "$(printf 'Necesita: nada.\n¿Sigo?')")")|$(blocks "$(stop s1 "$(printf 'Needs:\nGo on?')")")"
 tl_eq 'Needs: in the middle of a line does not count' block "$(blocks "$(stop s1 'It still Needs: a review. Go on?')")"
 tl_eq 'stop_hook_active true passes' '' "$(stop s1 'Go on?' '{"stop_hook_active":true}')"
 tl_eq 'a running background task passes' '' "$(stop s1 'Go on?' '{"background_tasks":[{"id":"t1","type":"subagent","status":"running","description":"review"}]}')"
@@ -67,9 +69,10 @@ transcript="$TL_TMP/transcript.jsonl"
   printf '%s\n' '{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Done. Shall I push?"}]}}'
   printf '%s\n' '{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"x","name":"Bash","input":{}}]}}'
 } > "$transcript"
-tl_eq 'without last_assistant_message the transcript is read' block "$(blocks "$(stop s1 '' "{\"last_assistant_message\":null,\"transcript_path\":\"$transcript\"}")")"
+from_transcript="$(printf '{"last_assistant_message":null,"transcript_path":"%s"}' "$transcript")"
+tl_eq 'without last_assistant_message the transcript is read' block "$(blocks "$(stop s1 '' "$from_transcript")")"
 printf '%s\n' '{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"All done."}]}}' >> "$transcript"
-tl_eq '  its last assistant text decides' '' "$(stop s1 '' "{\"last_assistant_message\":null,\"transcript_path\":\"$transcript\"}")"
+tl_eq '  its last assistant text decides' '' "$(stop s1 '' "$from_transcript")"
 tl_eq 'an unreadable transcript passes' '' "$(stop s1 '' '{"last_assistant_message":null,"transcript_path":"/nonexistent/t.jsonl"}')"
 
 echo 'keep-going: the age of a marker'
