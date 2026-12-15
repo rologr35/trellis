@@ -72,6 +72,7 @@ A conflict in a `CLAUDE.md`, a rule or a skill is resolved from the branch's own
 - No plan lives in a folder git ignores. Business context goes to `docs/`.
 - What is learned from the code goes to the `CLAUDE.md` or the rule closest to that code, at the height of the concept.
 - A plan that changes the model a kind of work runs on (a class, a gate, an agent) is written after reading every guard that enforces that pairing, at the claim and at the commit (a hook of the settings, a git hook, a check the config names), and names each one, or says there is none.
+- An option is discarded, or a cost added, only on a probe run, the cheapest first and in the real direction of the traffic, or on the provider's own documentation; a new cost is a person's decision. An amendment that discards an option or adds a cost replaces Approved plan, with its `Discarded:` and `Spend:` lines.
 
 ### Cycle
 

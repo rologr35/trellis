@@ -39,7 +39,9 @@
 # issue again.
 #
 # The check: the five sections of project.locale present, once, in order and not empty; each item of
-# Out of scope with its Source, unless the list is only `none`; the last line with text `Complexity: S`, M or L; every path in
+# Out of scope with its Source, unless the list is only `none`; in Approved plan one `Spend:` line, none
+# or what the plan adds to the bill, and a `Discarded:` list, none or each option it rejects with
+# `Evidence:` a probe (the word, a command in backticks and its result) or an https:// link; the last line with text `Complexity: S`, M or L; every path in
 # backticks of Layers and files, outside its New list, in origin/<git.integrationBranch>, which is
 # fetched first; Risks opening with `Gates: none` or the names of the [gate] the plan touches, that exist
 # and are every gate whose paths match one of Layers and files, each with its reason in parentheses after
@@ -66,7 +68,8 @@
 # that does not pass the check. Then it assigns the account it asks as and reads the issue again: with
 # another assignee it takes itself off and refuses. --resume takes what its own account already has: the
 # assignment, the branch, and a stopped issue that is its own or nobody's, whose label it takes off.
-# --unattended, for a run without a person, also refuses a plan with Gates other than none or any Needs,
+# --unattended, for a run without a person, also refuses a plan with Gates other than none, any Needs or a
+# Spend of Approved plan other than none,
 # or whose Layers and files names no path, nothing of the integration branch and no New entry: such a run
 # ends in a pull request. A plan it refuses, for that or for the check, is stopped with the reasons. What is taken is not, nor
 # a plan whose dependency could not be read.

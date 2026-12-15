@@ -217,6 +217,10 @@ Out of scope:
 - A third one,
   on two lines. Source: the person, 2026-11-24.
 
+Discarded: none.
+
+Spend: none.
+
 ## Layers and files
 
 - `lib/a.sh` (`a_function`), `README.md:3`, `docs/` and `tracker.kind`
@@ -246,6 +250,10 @@ Depende de: #7
 
 Fuera de alcance:
 - La otra opción. Fuente: rologr35/x#5.
+
+Descartado: ninguno.
+
+Gasto: ninguno.
 
 ## Capas y ficheros
 
@@ -308,7 +316,7 @@ fails 'a heading inside a code fence is not a section' 's/^## Risks$/```\
 fails 'a bold label is not a section' 's/^## Risks$/**Risks**/' 'no section `## Risks`'
 
 printf '\nout of scope\n'
-tl_eq 'without Out of scope' '0' "$(case_of '/^Out of scope/,/^## Layers/{/^## Layers/!d;}')"
+tl_eq 'without Out of scope' '0' "$(case_of '/^Out of scope/,/on two lines/d')"
 fails 'an item without Source' 's/ Source: rologr35.*//' 'Out of scope: "The other flag."'
 fails 'a two-line item without Source' 's/ Source: the person.*//' 'Out of scope: "A third one,'
 fails 'a Source that says nothing' 's/ Source: rologr35.*/ Source: /' 'Out of scope: "The other flag.'
@@ -326,6 +334,55 @@ sed 's/^- La otra opción.*/- ninguna/' "$TL_TMP/good-es.md" > "$TL_TMP/case.md"
 tl_eq 'es: its word' '0' "$(status_of check --body "$TL_TMP/case.md")"
 sed 's/^- La otra opción.*/- none/' "$TL_TMP/good-es.md" > "$TL_TMP/case.md"
 tl_eq 'es: none is not' '1' "$(status_of check --body "$TL_TMP/case.md")"
+git config -f trellis.config --unset project.locale
+
+printf '\ndiscarded and spend (#73)\n'
+no_spend='Approved plan has no line `Spend: none`, or what the plan adds to the bill'
+fails 'an Approved plan without Spend' '/^Spend: none\.$/d' "$no_spend"
+fails 'a Spend that says nothing' 's/^Spend: none\.$/Spend:/' "$no_spend"
+fails 'a Spend in Risks is not the one of the plan' '/^Spend: none\.$/d; s/^Gates: none\.$/Gates: none.\
+\
+Spend: none./' "$no_spend"
+fails 'two Spend lines' 's/^Spend: none\.$/Spend: none.\
+\
+Spend: a paid tier./' 'Approved plan has 2 lines `Spend:`, and it has one'
+tl_eq 'a Spend that names a new provider passes the check' '0' "$(case_of 's/^Spend: none\.$/Spend: a new provider, its paid tier/')"
+no_discarded='Approved plan has no list `Discarded: none`, or the options it discards, each with its Evidence'
+fails 'an Approved plan without Discarded' '/^Discarded: none\.$/d' "$no_discarded"
+tl_eq 'Discarded as a list whose item is none' '0' "$(case_of 's/^Discarded: none\.$/Discarded:\
+- none/')"
+# discarded <evidence>: the good body, discarding the platform of today on that evidence.
+discarded() { case_of "s%^Discarded: none\\.\$%Discarded:\\
+- The platform of today | $1%"; }
+no_evidence='has no Evidence: a probe with its command in backticks and its result, or an https:// link'
+tl_eq 'an item with a probe and its result passes' '0' "$(discarded 'Evidence: probe `stun-client host 3478` answered in 8 ms')"
+tl_eq 'with probe: too' '0' "$(discarded 'Evidence: probe: `stun-client host 3478`, an answer in 8 ms')"
+tl_eq 'an item with the documentation of the provider passes' '0' "$(discarded 'Evidence: https://docs.example.com/networking#udp')"
+tl_eq 'an item without Evidence fails' '1' "$(discarded 'it takes no inbound UDP')"
+tl_has '  quoting it' "Discarded: \"The platform of today | it takes no inbound UDP\" $no_evidence" "$(out)"
+tl_lacks '  read as its own list, not as Out of scope' 'Out of scope: "The platform' "$(out)"
+tl_eq 'an Evidence that is a sentence fails' '1' "$(discarded 'Evidence: a forum said so')"
+tl_has '  quoting it' 'Discarded: "The platform of today | Evidence: a forum said so"' "$(out)"
+tl_eq 'a probe without its result fails' '1' "$(discarded 'Evidence: probe `stun-client host 3478`')"
+tl_eq 'a probe without its command fails' '1' "$(discarded 'Evidence: probe, it answered')"
+tl_eq 'a link that is not https fails' '1' "$(discarded 'Evidence: http://docs.example.com/udp')"
+tl_eq 'a link without a host fails' '1' "$(discarded 'Evidence: https://docs')"
+fails 'each item is judged' 's#^Discarded: none\.$#Discarded:\
+- One | Evidence: https://docs.example.com/a\
+- Two | Evidence: none#' 'Discarded: "Two | Evidence: none"'
+tl_lacks '  and only the one that lacks it' 'Discarded: "One' "$(out)"
+fails 'a plan with only Out of scope, Discarded and Spend is empty' '/gains a flag/d' 'section Approved plan is empty'
+git config -f trellis.config project.locale es
+sed 's#^Descartado: ninguno\.$#Descartado:\
+- La plataforma de hoy | Evidencia: prueba `stun-client host 3478` respondió en 8 ms#' "$TL_TMP/good-es.md" > "$TL_TMP/case.md"
+tl_eq 'es: Descartado with an Evidencia of prueba passes' '0' "$(status_of check --body "$TL_TMP/case.md")"
+sed 's#^Descartado: ninguno\.$#Descartado:\
+- La plataforma de hoy | lo dijo un foro#' "$TL_TMP/good-es.md" > "$TL_TMP/case.md"
+tl_eq 'es: without Evidencia fails' '1' "$(status_of check --body "$TL_TMP/case.md")"
+tl_has '  in its words' 'Descartado: "La plataforma de hoy | lo dijo un foro" has no Evidencia: a prueba' "$(out)"
+sed '/^Gasto: ninguno\.$/d' "$TL_TMP/good-es.md" > "$TL_TMP/case.md"
+tl_eq 'es: without Gasto fails' '1' "$(status_of check --body "$TL_TMP/case.md")"
+tl_has '  in its words' 'Plan aprobado has no line `Gasto: ninguno`' "$(out)"
 git config -f trellis.config --unset project.locale
 
 printf '\ncomplexity\n'
@@ -726,6 +783,23 @@ issue_json 6 "$TL_TMP/good.md" OWNER "$TL_TMP/a6.md"
 tl_eq 'the dependencies are those of the last Context' '1' "$(status_of check 6)"
 tl_has '  named' 'depends on rologr35/x#9, which is open' "$(out)"
 tl_lacks '  and not those of the body' 'the tag v2' "$(out)"
+# replan <sed script>: issue 10, the good body with an amendment that replaces Approved plan, changed by the script.
+replan() {
+  { amendment 'replan'; printf '### Approved plan\n\n'; sed -n '/^## Approved plan$/,/^## Layers/{/^## /!p;}' "$TL_TMP/good.md" | sed "$1"; } > "$TL_TMP/replan.md"
+  issue_json 10 "$TL_TMP/good.md" OWNER "$TL_TMP/replan.md"
+  status_of check 10
+}
+tl_eq 'an amendment that replaces Approved plan with the two lines passes' '0' "$(replan 's/x/x/')"
+tl_eq 'one without Spend fails' '1' "$(replan '/^Spend:/d')"
+tl_has '  naming it' 'Approved plan has no line `Spend: none`' "$(out)"
+tl_eq 'one without Discarded fails' '1' "$(replan '/^Discarded:/d')"
+tl_has '  naming it' 'Approved plan has no list `Discarded: none`' "$(out)"
+tl_eq 'one that discards without evidence fails' '1' "$(replan 's/^Discarded: none\.$/Discarded:\
+- The platform of today | it takes no inbound UDP/')"
+tl_has '  naming it' 'Discarded: "The platform of today | it takes no inbound UDP" has no Evidence' "$(out)"
+{ amendment 'risks'; printf '### Risks\n\nGates: none. Another risk.\n'; } > "$TL_TMP/risks-only.md"
+issue_json 10 "$TL_TMP/good.md" OWNER "$TL_TMP/risks-only.md"
+tl_eq 'one that replaces only Risks keeps the lines of the body' '0' "$(status_of check 10)"
 # commit_at <date> <path>: a commit on the integration branch, with that date.
 commit_at() {
   mkdir -p "$(dirname "$other/$2")"
@@ -951,6 +1025,28 @@ sed 's/^Gates: none\.$/Gates: none.\
 Needs: none/' "$TL_TMP/good.md" > "$TL_TMP/case.md"
 issue_json 32 "$TL_TMP/case.md"
 tl_eq '--unattended takes a plan with none of both' '0' "$(claim_of 32 --unattended)"
+sed 's/^Spend: none\.$/Spend: a new provider/' "$TL_TMP/good.md" > "$TL_TMP/case.md"
+issue_json 32 "$TL_TMP/case.md"
+tl_eq '--unattended refuses a plan with a Spend (#73)' '1' "$(claim_of 32 --unattended)"
+tl_has '  naming it' 'cannot take it: Spend: a new provider' "$(out)"
+tl_eq '  and assigns nobody' '' "$(assignees 32)"
+tl_eq 'which a person takes' '0' "$(claim_of 32)"
+# The incident of #73: an amendment that adds a provider and discards the platform on a forum.
+{ amendment 'a new provider'; printf '### Approved plan\n\n'; sed -n '/^## Approved plan$/,/^## Layers/{/^## /!p;}' "$TL_TMP/good.md" \
+  | sed 's/^Spend: none\.$/Spend: a new provider, its monthly bill/; s#^Discarded: none\.$#Discarded:\
+- The platform of today | Evidence: https://forum.example.com/t/no-inbound-udp#'; } > "$TL_TMP/incident.md"
+issue_json 38 "$TL_TMP/good.md" OWNER "$TL_TMP/incident.md"
+tl_eq 'the incident: its amendment passes the check' '0' "$(status_of check 38)"
+tl_eq '  and --unattended refuses it' '1' "$(claim_of 38 --unattended)"
+tl_has '  for its Spend' 'Spend: a new provider, its monthly bill' "$(out)"
+sed '/^Spend:/d' "$TL_TMP/incident.md" > "$TL_TMP/incident-nospend.md"
+issue_json 38 "$TL_TMP/good.md" OWNER "$TL_TMP/incident-nospend.md"
+tl_eq '  without its Spend line the check refuses it' '1' "$(status_of check 38)"
+tl_has '  naming it' 'Approved plan has no line `Spend: none`' "$(out)"
+sed 's/ | Evidence: .*/ | it takes no inbound UDP/' "$TL_TMP/incident.md" > "$TL_TMP/incident-noevidence.md"
+issue_json 38 "$TL_TMP/good.md" OWNER "$TL_TMP/incident-noevidence.md"
+tl_eq '  and without its evidence too' '1' "$(status_of check 38)"
+tl_has '  naming it' 'Discarded: "The platform of today | it takes no inbound UDP" has no Evidence' "$(out)"
 # layers_of <text>: the issue 32 with that text, alone, in Layers and files.
 layers_of() {
   LAYERS="$1" awk '/^## /{skip=0} {if (!skip) print} /^## Layers and files$/{printf "\n%s\n\n", ENVIRON["LAYERS"]; skip=1}' "$TL_TMP/good.md" > "$TL_TMP/case.md"

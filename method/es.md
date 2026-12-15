@@ -67,6 +67,7 @@ Un conflicto en un `CLAUDE.md`, una rule o un skill se resuelve desde la versió
 - Ningún plan vive en una carpeta ignorada por git. El contexto de negocio va a `docs/`. <!-- p:plan-tracked -->
 - Lo que se aprende del código va al `CLAUDE.md` o la rule más cercana a ese código, a la altura del concepto. <!-- p:learned-near-code -->
 - Un plan que cambia el modelo con el que corre un tipo de trabajo (una clase, un gate, un agent) se escribe después de leer cada guarda que impone ese emparejamiento, al tomar la issue y al hacer commit (un hook de los settings, un git hook, un check que nombra la config), y nombra cada una, o dice que no hay ninguna. <!-- p:read-guards -->
+- Una opción se descarta, o un coste se añade, solo sobre una prueba ejecutada, la más barata primero y en la dirección real del tráfico, o sobre la documentación del propio proveedor; un coste nuevo lo decide una persona. Una enmienda que descarta una opción o añade un coste sustituye Plan aprobado, con sus líneas `Descartado:` y `Gasto:`. <!-- p:discard-evidence -->
 
 <!-- cycle -->
 ### Ciclo
