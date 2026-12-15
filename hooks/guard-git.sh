@@ -347,7 +347,7 @@ remote_merge_into() {
   REMOTE_WHY=''
   if ! gh_api "$dir" "$hint" contents/trellis.config -H 'Accept: application/vnd.github.raw+json'; then
     case "$GH_AS_ERR" in
-      *404*) REMOTE_WHY="has no trellis.config on its default branch" ;;
+      *"HTTP 404"*) REMOTE_WHY="has no trellis.config on its default branch" ;;
       *) REMOTE_WHY="could not be read as $GH_AS_ACCOUNT (${GH_AS_ERR:-gh failed or answered nothing})" ;;
     esac
     return 0
