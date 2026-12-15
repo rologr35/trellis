@@ -123,6 +123,7 @@ mkdir -p .trellis && printf '0.6.0 0123456789012345678901234567890123456789\n' >
 at() { node -p "const s = require('$repo/.claude/settings.json'); JSON.stringify($1)"; }
 tl_eq 'the guard is a hook of Bash' '[{"matcher":"Bash","hooks":[{"type":"command","command":"own"}]},{"matcher":"Bash","hooks":[{"type":"command","command":"bash \"$CLAUDE_PROJECT_DIR\"/.trellis/hooks/guard-git.sh"}]}]' "$(at s.hooks.PreToolUse)"
 tl_eq 'waiting is the one of a notification' '[{"hooks":[{"type":"command","command":"bash \"$CLAUDE_PROJECT_DIR\"/.trellis/hooks/waiting.sh"}]}]' "$(at s.hooks.Notification)"
+tl_eq 'keep-going is the one of a stop' '[{"hooks":[{"type":"command","command":"bash \"$CLAUDE_PROJECT_DIR\"/.trellis/hooks/keep-going.sh"}]}]' "$(at s.hooks.Stop)"
 tl_eq 'setup is the one of the session start' '[{"hooks":[{"type":"command","command":"bash \"$CLAUDE_PROJECT_DIR\"/.trellis/bin/trellis setup --quiet"}]}]' "$(at s.hooks.SessionStart)"
 tl_eq 'another hook of the project stays' '[{"matcher":"Edit","hooks":[{"type":"command","command":"fmt"}]}]' "$(at s.hooks.PostToolUse)"
 tl_eq 'and another key' '"sonnet"' "$(at s.model)"

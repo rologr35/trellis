@@ -16,6 +16,7 @@
 
 - Claude delivers the finished solution and escalates to a person only what needs one: a decision, an access, something irreversible. <!-- p:finished-solution -->
 - A question from the person mid-task is a question, not an order to change course. <!-- p:question-not-order -->
+- `trellis autonomous on`, run by the session when the person asks for it, makes the session go on alone: it takes the default, notes it for the final report, and asks only for a hard gate, with a line `Needs: <the gate and what a person must do>`. <!-- p:autonomous -->
 - When Claude sees how to make its own work more efficient, it proposes it with data: what it costs today and what it would cost. <!-- p:propose-efficiency -->
 
 ### Anti-duplication

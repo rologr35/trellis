@@ -268,7 +268,7 @@ if (configWas !== null) {
   const LEVELS = ['careful', 'balanced', 'autonomous'];
   const rank = cfg => Math.max(0, LEVELS.indexOf(cfg.get('autonomy.level')));
   if (rank(newConfig) > rank(oldConfig)) {
-    add(`trellis.config: raises autonomy.level from ${LEVELS[rank(oldConfig)]} to ${LEVELS[rank(newConfig)]}`, 'what a run wrote only when a person approved it is written without asking', 'keep the level and approve each proposal');
+    add(`trellis.config: raises autonomy.level from ${LEVELS[rank(oldConfig)]} to ${LEVELS[rank(newConfig)]}`, `what a run wrote only when a person approved it is written without asking${LEVELS[rank(newConfig)] === 'autonomous' ? ', and a stop that asks is sent back' : ''}`, 'keep the level and approve each proposal');
   }
   // The language is the new one on both sides: a change of language alone drops nothing.
   const sections = new Set(requiredSections(newConfig));
