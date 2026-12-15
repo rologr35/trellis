@@ -3,6 +3,8 @@
 # branch into the integration branch, the commit shape.
 . "$(dirname "$0")/../lib/testlib.sh"
 
+# GitHub Actions names the repository of the pull request; each case here names its own.
+unset GITHUB_REPOSITORY GITHUB_SERVER_URL GH_REPO
 repo="$(tl_repo)"
 cd "$repo" || exit 1
 git switch -q -c 12-thing
@@ -85,6 +87,26 @@ for not in 'Closes rologr35/x#12' '`Closes #12`' '<!-- Closes #12 -->' 'Encloses
   body "$not" "${GOOD[@]}" "${EN[@]}"
   tl_eq "not closing with: $not" '1' "$(status_of --body body.md)"
 done
+own='https://github.com/rologr35/fixture/issues/12'
+actions() { GITHUB_SERVER_URL="${2:-https://github.com}" GITHUB_REPOSITORY=rologr35/fixture status_of --body "$1"; }
+body "Closes $own" "${GOOD[@]}" "${EN[@]}"
+tl_eq 'in GitHub Actions, the URL of its own issue closes it (#76)' '0' "$(actions body.md)"
+tl_eq '  and without a repository it does not' '1' "$(status_of --body body.md)"
+body 'Closes rologr35/fixture#12' "${GOOD[@]}" "${EN[@]}"
+tl_eq '  owner/repo#n of its repository closes it' '0' "$(actions body.md)"
+body 'Closes https://github.com/rologr35/x/issues/12' "${GOOD[@]}" "${EN[@]}"
+tl_eq '  the URL of another repository does not' '1' "$(actions body.md)"
+body 'Closes https://ghe.example.com/rologr35/fixture/issues/12' "${GOOD[@]}" "${EN[@]}"
+tl_eq '  nor the one of another host' '1' "$(actions body.md)"
+tl_eq '  which closes it on that host' '0' "$(actions body.md https://ghe.example.com)"
+body "Closes $own" "${GOOD[@]}" "${EN[@]}"
+git remote add origin git@github.com:rologr35/fixture.git
+tl_eq '  out of it, the origin remote names the repository' '0' "$(status_of --body body.md)"
+git remote set-url origin https://acme.ghe.com/rologr35/fixture.git
+tl_eq '  and its host' '1' "$(status_of --body body.md)"
+git remote set-url origin https://github.com/rologr35/fixture.git
+tl_eq '  with GH_REPO set, the origin names none' '1' "$(GH_REPO=rologr35/fixture status_of --body body.md)"
+git remote remove origin
 body '```' 'Closes #12' '```' "${GOOD[@]}" "${EN[@]}"
 tl_eq 'not closing in a code block' '1' "$(status_of --body body.md)"
 body 'Closes #12' "${GOOD[@]}" '' '**After merging**' 'none'

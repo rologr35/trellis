@@ -65,6 +65,8 @@ jobs:
       - name: issues of the pull request
         env:
           GH_TOKEN: ${{ github.token }}
+          # gh reads GH_ENTERPRISE_TOKEN on an Enterprise Server, GH_TOKEN on github.com and ghe.com.
+          GH_ENTERPRISE_TOKEN: ${{ github.token }}
           BASE: ${{ github.event.pull_request.base.ref }}
           NUMBER: ${{ github.event.pull_request.number }}
         run: |

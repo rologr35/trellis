@@ -1,15 +1,16 @@
 // What the body of a pull request says about its issues and about what is left to do, read by
 // scripts/pr-check.mjs before the merge and by `trellis issue close` (scripts/issue.sh) after it:
-//   node issue-close.mjs pr <json> <comment file>   judges a pull request as REST gives it, prints its
-//       repository and the issues its body closes, one per line, and writes the comment with its
-//       pending actions, empty without any
-//   node issue-close.mjs issue <json> <comments> <owner/repo> <pr>   prints what the issue and its
-//       comments, one per line, say: skip, or <state> <labelled> <commented>
+//   node issue-close.mjs pr <json> <comment file>   judges a pull request as REST gives it, on any host,
+//       prints its repository as <host>/<owner>/<repo> and the issues its body closes, one per line, and
+//       writes the comment with its pending actions, empty without any
+//   node issue-close.mjs issue <json> <comments> <host>/<owner>/<repo> <pr>   prints what the issue and
+//       its comments, one per line, say: skip, or <state> <labelled> <commented>
 // The text is data: nothing in it is run.
 
 import {readFileSync, realpathSync, writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {loadConfig} from '../lib/config.mjs';
+import {repoOfWebUrl} from '../lib/github.mjs';
 import {LESSON, PR_SECTIONS, localeOf} from '../lib/locale.mjs';
 
 const LABEL = 'pending-actions';
@@ -177,21 +178,21 @@ function pullRequest(file, commentFile) {
   const config = loadConfig();
   const locale = localeOf(config);
   const integration = config.get('git.integrationBranch');
-  const repo = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/\d+$/.exec(url)?.[1];
-  if (!repo) throw new Error(`the pull request's URL is ${url}`);
+  const at = /\/pull\/\d+$/.test(url ?? '') ? repoOfWebUrl(url) : null;
+  if (!at) throw new Error(`the pull request's URL is ${url}`);
   if (!merged || base.ref !== integration) {
     throw new Error(`#${number} is ${merged ? 'merged' : state} with base ${base.ref}; only one merged into ${integration} closes its issues`);
   }
   const read = readBody(body);
   const actions = pendingActions(read, locale);
   writeFileSync(commentFile, actions && `${markOf(number)}\n${PR_SECTIONS[locale].pending} #${number}:\n\n${actions}\n`);
-  console.log([repo, ...closedIssues(read, repo)].join('\n'));
+  console.log([`${at.host}/${at.repo}`, ...closedIssues(read, at.repo, at.host)].join('\n'));
 }
 
-function issue(file, commentsFile, repo, pr) {
+function issue(file, commentsFile, where, pr) {
   const {html_url: url, state, labels} = JSON.parse(readFileSync(file, 'utf8'));
   // The number may be of a pull request, or of an issue that moved to another repository.
-  if (!url.toLowerCase().startsWith(`https://github.com/${repo}/issues/`.toLowerCase())) return console.log('skip');
+  if (!url.toLowerCase().startsWith(`https://${where}/issues/`.toLowerCase())) return console.log('skip');
   const labelled = labels.some(l => l.name.toLowerCase() === LABEL);
   const commented = commentsOf(commentsFile).some(c => trusted(c) && c.body.startsWith(markOf(pr)));
   console.log(`${state} ${labelled} ${commented}`);

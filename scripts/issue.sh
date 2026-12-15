@@ -670,17 +670,17 @@ follow_up() {
   post_issue "$title" "$ISSUE_TMP/follow-up" "$label"
 }
 
-# One issue of the pull request <pr> of <repo>. The label comes before the comment, whose mark says
-# both are done, and the close comes last.
+# One issue of the pull request <pr> of <host>/<owner>/<repo>. The label comes before the comment, whose
+# mark says both are done, and the close comes last.
 close_one() {
-  local n="$1" repo="$2" pr="$3" done="$4" comment="$ISSUE_TMP/comment" answer state labelled commented
+  local n="$1" where="$2" pr="$3" done="$4" comment="$ISSUE_TMP/comment" answer state labelled commented
   if ! read_issue "$n"; then
     printf 'issue close: #%s: the read failed as %s: %s\n' "$n" "$GH_AS_ACCOUNT" "${GH_AS_ERR:-gh failed}" >&2
     return 1
   fi
-  answer="$(node "$TRELLIS_ROOT/scripts/issue-close.mjs" issue "$ISSUE_TMP/issue.json" "$ISSUE_TMP/comments.json" "$repo" "$pr")" && [ -n "$answer" ] || return 1
+  answer="$(node "$TRELLIS_ROOT/scripts/issue-close.mjs" issue "$ISSUE_TMP/issue.json" "$ISSUE_TMP/comments.json" "$where" "$pr")" && [ -n "$answer" ] || return 1
   if [ "$answer" = 'skip' ]; then
-    printf 'issue close: #%s is not an issue of %s\n' "$n" "$repo"
+    printf 'issue close: #%s is not an issue of %s\n' "$n" "${where#*/}"
     return 0
   fi
   read -r state labelled commented <<< "$answer"
@@ -705,7 +705,7 @@ close_one() {
 }
 
 close_issues() {
-  local pr="${1#\#}" done="$2" answer repo='' n count=0 status=0
+  local pr="${1#\#}" done="$2" answer where='' n count=0 status=0
   case "$pr" in '' | *[!0-9]*) usage ;; esac
   if ! gh_api . '' "pulls/$pr"; then
     printf 'issue close: the pull request #%s could not be read as %s: %s\n' "$pr" "$GH_AS_ACCOUNT" "${GH_AS_ERR:-gh failed}" >&2
@@ -724,12 +724,12 @@ close_issues() {
     : > "$ISSUE_TMP/comment"
   fi
   while IFS= read -r n <&4; do
-    if [ -z "$repo" ]; then repo="$n"; continue; fi
+    if [ -z "$where" ]; then where="$n"; continue; fi
     count=$((count + 1))
-    close_one "$n" "$repo" "$pr" "$done" || status=1
+    close_one "$n" "$where" "$pr" "$done" || status=1
   done 4<<< "$answer"
   if [ "$count" -eq 0 ]; then
-    printf 'issue close: #%s closes no issue of %s\n' "$pr" "$repo"
+    printf 'issue close: #%s closes no issue of %s\n' "$pr" "${where#*/}"
     [ ! -s "$ISSUE_TMP/comment" ] || printf 'issue close: its pending actions are only in its body\n'
   fi
   return "$status"
