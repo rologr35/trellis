@@ -241,6 +241,11 @@ test('the issue mould of every locale has the sections of its locale, in order, 
     const risks = lines.slice(lines.indexOf(`## ${L.sections[3]}`) + 1).filter(Boolean);
     assert.match(risks[0], new RegExp(`^${L.gates}: \\{\\{${L.noGates}, `), `${locale}/issue.md opens the risks with the gates`);
     has(new RegExp(`^${L.needs}: `));
+    const plan = lines.slice(lines.indexOf(`## ${L.sections[1]}`), lines.indexOf(`## ${L.sections[2]}`));
+    const at = label => plan.findIndex(l => l.startsWith(`${label}:`));
+    assert.ok(at(L.outOfScope) < at(L.discarded) && at(L.discarded) < at(L.spend), `${locale}/issue.md: Approved plan ends with Out of scope, Discarded and Spend`);
+    for (const label of [L.discarded, L.spend]) assert.equal(plan[at(label) - 1], '', `${locale}/issue.md: a blank line before ${label}`);
+    assert.ok(plan.some(l => l.startsWith('- ') && l.includes(` | ${L.evidence}: `) && l.includes(L.probe)), `${locale}/issue.md: an item of ${L.discarded} with its ${L.evidence}`);
     assert.equal(text.trimEnd().split('\n').at(-1), `${L.complexity}: S`, `${locale}/issue.md ends with the complexity line`);
   }
 });
@@ -274,6 +279,8 @@ test('the Plans section of every method asks to read the guards of a pairing bef
     const text = methodOf(locale);
     const plans = text.slice(text.indexOf({en: '### Plans', es: '### Planes'}[locale]), text.indexOf('<!-- cycle -->'));
     assert.ok(idsOf(plans).includes('read-guards'), `${locale}: p:read-guards is in the Plans section`);
+    const discard = plans.split('\n').find(l => l.endsWith('<!-- p:discard-evidence -->')) ?? '';
+    for (const label of [ISSUE[locale].discarded, ISSUE[locale].spend]) assert.ok(discard.includes(`\`${label}:\``), `${locale}: p:discard-evidence is in the Plans section and names ${label}`);
   }
 });
 
@@ -281,6 +288,8 @@ test('the plan-reviewer looks for the guards a plan does not name', () => {
   const agent = readFileSync(path.join(TRELLIS_ROOT, 'agents', 'plan-reviewer.md'), 'utf8');
   const missing = agent.split('\n').find(l => l.includes('**What is missing**'));
   assert.match(missing, /guards \(a hook, a git hook, a check the config names\)/);
+  const claimed = agent.split('\n').find(l => l.includes('**What is claimed is true**'));
+  assert.match(claimed, /a probe's result in the real direction of the traffic or on the provider's own documentation: on a forum, a blog or a memory it is an error/);
 });
 
 test('the retro skill judges the local lessons again with the test of its step 3', () => {

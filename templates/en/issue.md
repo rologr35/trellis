@@ -11,6 +11,11 @@ Depends on: {{the issues that must be closed first (owner/repo#n), or a tag or a
 Out of scope:
 - {{What a reader would expect here and is left out}}. Source: {{the issue, the decision or the measurement that leaves it out; delete the list when nothing is}}.
 
+Discarded:
+- {{An option the plan rejects, such as what the project already runs on}} | Evidence: {{probe `the command run` and what it answered, or the https:// link of the provider's own documentation; the list is `Discarded: none` when nothing is}}
+
+Spend: {{none, or what the plan adds to the bill (a provider, a plan tier, a recurring cost), separated by commas}}
+
 ## Layers and files
 
 - {{Each file that changes, as its path from the root of the repository, in backticks.}}

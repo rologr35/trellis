@@ -11,6 +11,11 @@ Depende de: {{las issues que se cierran antes (owner/repo#n), o un tag o una dec
 Fuera de alcance:
 - {{Lo que un lector esperaría aquí y se queda fuera}}. Fuente: {{la issue, la decisión o la medida que lo deja fuera; la lista se borra si no hay nada}}.
 
+Descartado:
+- {{Una opción que el plan rechaza, como aquello sobre lo que ya corre el proyecto}} | Evidencia: {{prueba `el comando ejecutado` y lo que respondió, o el enlace https:// de la documentación del propio proveedor; la lista es `Descartado: ninguno` si no hay nada}}
+
+Gasto: {{ninguno, o lo que el plan añade a la factura (un proveedor, un plan de pago, un coste recurrente), separado por comas}}
+
 ## Capas y ficheros
 
 - {{Cada fichero que cambia, con su ruta desde la raíz del repositorio, entre acentos graves.}}
