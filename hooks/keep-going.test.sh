@@ -45,7 +45,11 @@ tl_eq 'a message that asks nothing passes' '' "$(stop s1 'All steps are done and
 tl_eq 'a Needs: line passes' '' "$(stop s1 "$(printf 'Stopped at the deploy.\nNeeds: a person runs the migration in production.\nShall I wait?')")"
 tl_eq 'a Necesita: line passes' '' "$(stop s1 "$(printf 'Parado en el deploy.\n**Necesita:** una persona corre la migración.\n¿Sigo?')")"
 tl_eq 'a Needs: none line does not count' block "$(blocks "$(stop s1 "$(printf '**Done:** the parser\n**Needs:** none\nShall I push?')")")"
-tl_eq 'nor Necesita: nada, nor an empty one' 'block|block' "$(blocks "$(stop s1 "$(printf 'Necesita: nada.\n¿Sigo?')")")|$(blocks "$(stop s1 "$(printf 'Needs:\nGo on?')")")"
+tl_eq 'nor Necesita: nada, nor an empty one' 'block|block' "$(blocks "$(stop s1 "$(printf 'Necesita: nada.\n¿Sigo?')")")|$(blocks "$(stop s1 "$(printf 'Shall I go on.\nNeeds:')")")"
+for none in '**Needs: none**' 'Needs: `none`' 'Needs: _none_' 'Needs: none, shall I push' 'Necesita: nada, ¿sigo'; do
+  tl_eq "none with marks or more after it does not count: $none" block "$(blocks "$(stop s1 "$(printf 'Done.\n%s\nGo on?' "$none")")")"
+done
+tl_eq 'a Needs: label with its gate on the next line passes' '' "$(stop s1 "$(printf 'Stopped before the deploy.\n**Needs:**\n\n- a person runs the migration in production\nShall I wait?')")"
 tl_eq 'Needs: in the middle of a line does not count' block "$(blocks "$(stop s1 'It still Needs: a review. Go on?')")"
 tl_eq 'stop_hook_active true passes' '' "$(stop s1 'Go on?' '{"stop_hook_active":true}')"
 tl_eq 'a running background task passes' '' "$(stop s1 'Go on?' '{"background_tasks":[{"id":"t1","type":"subagent","status":"running","description":"review"}]}')"

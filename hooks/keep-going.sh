@@ -12,8 +12,10 @@
 # stdout and exit 0, when the message ends with a question mark (past trailing spaces and the closing marks
 # of markdown) or holds a phrase of KEEP_GOING of lib/locale.mjs, of any locale, as whole words and
 # without case. It passes when a line opens with the word of a hard gate, ISSUE[locale].needs of any
-# locale and a colon (`Needs:`, `**Necesita:**`), followed by what a person gives: not empty and not the
-# word of none of a locale (`none`, `nada`). A hard gate is a reason to ask. The reason is in the locale
+# locale and a colon (`Needs:`, `**Necesita:**`), followed by what a person gives, on that line or, when
+# the label stands alone, on the next line that is not empty. Read without the marks of markdown and up
+# to its first mark of a clause (, ; : ! ? ¿ ¡ (), it is not empty and not the word of none of a locale
+# (`none`, `nada`). A hard gate is a reason to ask. The reason is in the locale
 # of the project.
 #
 # Once per stop: the plugin and the copy together run every hook twice. The first run creates
@@ -78,10 +80,21 @@ verdict="$(node --input-type=module -e '
     }
     const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const words = list => new RegExp(`(?<![\\p{L}\\p{N}])(?:${list.map(escape).join("|")})(?![\\p{L}\\p{N}])`, "iu");
-    const needs = new RegExp(`^[ \\t]*(?:[-*][ \\t]+)?(?:\\*\\*|__)?(?:${LOCALES.map(l => escape(ISSUE[l].needs)).join("|")})(?:\\*\\*|__)?[ \\t]*:(?:\\*\\*|__)?[ \\t]*(.*)$`, "gimu");
-    // A hard gate names what a person gives: a line that is empty or says none of a locale is not one.
-    const gate = value => /[\p{L}\p{N}]/u.test(value) && !LOCALES.some(l => ISSUE[l].none.test(value.trim()));
-    if ([...message.matchAll(needs)].some(m => gate(m[1]))) process.exit(0);
+    const needs = new RegExp(`^[ \\t]*(?:[-*][ \\t]+)?(?:\\*\\*|__)?(?:${LOCALES.map(l => escape(ISSUE[l].needs)).join("|")})(?:\\*\\*|__)?[ \\t]*:(.*)$`, "iu");
+    // A hard gate names what a person gives: its line, or the next one that is not empty when the label
+    // stands alone. Up to its first mark of a clause, without the marks of markdown, it is not none.
+    const gate = value => {
+      const head = value.replace(/^[ \t]*(?:[-*][ \t]+)?/, "").replace(/[*_`]/g, "").split(/[,;:!?¿¡(]/)[0].trim();
+      return /[\p{L}\p{N}]/u.test(head) && !LOCALES.some(l => ISSUE[l].none.test(head));
+    };
+    const lines = message.split("\n");
+    const hard = lines.some((line, i) => {
+      const m = needs.exec(line);
+      if (!m) return false;
+      const own = m[1].replace(/[*_`\s]/g, "") ? m[1] : (lines.slice(i + 1).find(l => l.trim()) ?? "");
+      return gate(own);
+    });
+    if (hard) process.exit(0);
     const asks = /\?$/.test(message.replace(/[\s*_`]+$/, "")) || words(LOCALES.flatMap(l => KEEP_GOING[l].phrases)).test(message);
     if (!asks) process.exit(0);
     const at = LOCALES.includes(locale) ? locale : "en";
