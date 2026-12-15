@@ -16,8 +16,11 @@
 #      command that a value of tracker.search matches: a plan written without reading what was decided
 #      around it repeats a decision. A value that lib/search.mjs says is none does not count;
 #   5. a `gh pr merge` that names no pull request, whose base cannot be read, that runs in a cloud
-#      session (CLAUDE_CODE_REMOTE), or whose base is not in git.assistantMayMergeInto. Silence is not
-#      a neutral opinion on a merge, unlike on the other guards;
+#      session (CLAUDE_CODE_REMOTE), or whose base is not in git.assistantMayMergeInto of the
+#      repository it merges in: the session's config for its own repository, and for another one the
+#      trellis.config on its default branch, read through the API (one with none, unreadable, that does
+#      not parse or that does not write the key allows nothing). Silence is not a neutral opinion on a
+#      merge, unlike on the other guards;
 #   6. a `gh api` that writes in a protected branch or may: a `graphql` mutation that merges or writes in
 #      a branch, or a query the guard cannot read (a file, standard input, a substitution, a variable);
 #      `merges`, `git/refs` and a `PUT` or `DELETE` of `contents` with a protected branch, with none, or
@@ -315,6 +318,52 @@ gh_merge_remote() {
   done
 }
 
+# Whether the repository gh merges in (the one <hint> names) is not the session's own, the one of the
+# origin remote: it is another when the host or owner/name differ (case ignored), or when the session
+# has none (no origin that parses, or GH_REPO set). With no hint it is the session's own. Sets
+# OTHER_PATH and OTHER_HOST for the repository it names.
+other_repo() {
+  local dir="$1" hint="$2" own_path='' own_host=''
+  [ -n "$hint" ] || return 1
+  gh_repo "$dir" "$hint" || return 1
+  [ "$GH_REPO_PATH" != '{owner}/{repo}' ] || return 1
+  OTHER_PATH="$GH_REPO_PATH"
+  OTHER_HOST="${GH_REPO_HOST:-github.com}"
+  if [ -z "${GH_REPO:-}" ] && gh_repo "$dir" '' && [ "$GH_REPO_PATH" != '{owner}/{repo}' ]; then
+    own_path="$GH_REPO_PATH"
+    own_host="${GH_REPO_HOST:-github.com}"
+  fi
+  [ "$(gh_lower "$OTHER_HOST/$OTHER_PATH")" != "$(gh_lower "$own_host/$own_path")" ]
+}
+
+# The branches the assistant may merge into, from the trellis.config that the repository named by <hint>
+# holds on its default branch, read through the REST interface as the account lib/gh.sh picks. Sets
+# REMOTE_MERGE_INTO (one per line) and REMOTE_WHY, which says what is wrong when the list is none: no
+# config, one that could not be read, one that does not parse, one that does not write the key. Only what
+# the file writes counts: the default of the schema (develop) would allow a merge it never wrote.
+remote_merge_into() {
+  local dir="$1" hint="$2" tmp
+  REMOTE_MERGE_INTO=''
+  REMOTE_WHY=''
+  if ! gh_api "$dir" "$hint" contents/trellis.config -H 'Accept: application/vnd.github.raw+json'; then
+    case "$GH_AS_ERR" in
+      *404*) REMOTE_WHY="has no trellis.config on its default branch" ;;
+      *) REMOTE_WHY="could not be read as $GH_AS_ACCOUNT (${GH_AS_ERR:-gh failed or answered nothing})" ;;
+    esac
+    return 0
+  fi
+  # deny exits and the hook traps nothing: the file is gone before any answer.
+  tmp="$(mktemp)" || { REMOTE_WHY='could not be read (no temporary file)'; return 0; }
+  printf '%s\n' "$GH_AS_OUT" > "$tmp"
+  if git config -f "$tmp" --list > /dev/null 2>&1; then
+    REMOTE_MERGE_INTO="$(git config -f "$tmp" --get-all git.assistantMayMergeInto 2> /dev/null)"
+    [ -n "$REMOTE_MERGE_INTO" ] || REMOTE_WHY='does not write git.assistantMayMergeInto, so it allows no merge'
+  else
+    REMOTE_WHY='does not parse'
+  fi
+  rm -f "$tmp"
+}
+
 guard_gh_merge() {
   [ "${1:-}" = 'pr' ] && [ "${2:-}" = 'merge' ] || return 0
   fail_closed
@@ -370,13 +419,24 @@ guard_gh_merge() {
   if [ -z "${base//[[:space:]]/}" ]; then
     deny "The base branch of pull request $target could not be read as $GH_AS_ACCOUNT (${GH_AS_ERR:-gh failed or answered nothing}), and a merge whose base is unknown is refused. Check the pull request and gh's session, then repeat."
   fi
+  # A merge into another repository is judged by the config that repository holds, not the session's.
+  local list="$MERGE_INTO" whose=''
+  if other_repo "$dir" "$hint"; then
+    whose=" (the config of $OTHER_PATH)"
+    remote_merge_into "$dir" "$hint"
+    if [ -n "$REMOTE_WHY" ]; then
+      deny "Pull request $target merges into $OTHER_PATH, whose configuration $REMOTE_WHY, and a repository whose list of branches is not known allows no merge. A person merges there."
+    fi
+    list="$REMOTE_MERGE_INTO"
+    allowed="$(printf '%s' "$list" | tr '\n' ' ')"
+  fi
   # A branch can have more than one open pull request, and each of their bases counts.
   while IFS= read -r word; do
-    if [ -z "$refused" ] && ! in_list "${word//[[:space:]]/}" "$MERGE_INTO"; then refused="${word:-?}"; fi
+    if [ -z "$refused" ] && ! in_list "${word//[[:space:]]/}" "$list"; then refused="${word:-?}"; fi
   done <<< "$base"
   base="$refused"
   if [ -n "$base" ]; then
-    deny "Pull request $target merges into $base, and the assistant merges only into: ${allowed:-nothing}. A merge into $base is a person's."
+    deny "Pull request $target merges into $base, and the assistant merges only into: ${allowed:-nothing}$whose. A merge into $base is a person's."
   fi
 }
 

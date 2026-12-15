@@ -58,6 +58,11 @@ case "$2" in
   repos/*/*/pulls)
     for a in "$@"; do case "$a" in head=*) cat "$GH_FIXTURES/$a" 2>/dev/null ;; esac; done
     exit 0 ;;
+  repos/*/*/contents/trellis.config)
+    key="$(printf '%s' "$repo" | cut -d/ -f1-2 | tr / _)"
+    [ -f "$GH_FIXTURES/cfgerr-$key" ] && fail "$(cat "$GH_FIXTURES/cfgerr-$key")"
+    [ -f "$GH_FIXTURES/cfg-$key" ] || fail "gh: Not Found (HTTP 404)"
+    cat "$GH_FIXTURES/cfg-$key" ;;
   repos/*/*/*) fail "gh: Not Found (HTTP 404)" ;;
   repos/*/*)
     grep -qx -- "$tok" "$GH_FIXTURES/sees-$(printf '%s' "$repo" | tr / _)" 2>/dev/null && { echo '{}'; exit 0; }
@@ -70,6 +75,10 @@ GH
 chmod +x "$stubs/gh"
 export GH_FIXTURES="$TL_TMP/gh"
 mkdir -p "$GH_FIXTURES"
+# The repositories the older cases merge into by name hold a config that allows develop, as the session's does.
+for name in o_r x_y acme_thing other_thing bigorg_lib bigorg_unseen; do
+  printf '[git]\n\tassistantMayMergeInto = develop\n' > "$GH_FIXTURES/cfg-$name"
+done
 export PATH="$stubs:$PATH"
 
 repo="$(tl_repo)"
@@ -1094,6 +1103,47 @@ done
 reset
 tl_eq 'a token assigned in the command, base allowed' 'allow' "$(verdict 'GH_TOKEN=$(gh auth token -u x) gh pr merge 12')"
 tl_eq 'a token assigned in the command, base not allowed' 'deny' "$(verdict 'GH_TOKEN=$(gh auth token -u x) gh pr merge 13')"
+
+printf '\na merge into another repository is judged by that repository'"'"'s config\n'
+set_origin https://github.com/acme/thing.git
+printf 'main\n' > "$GH_FIXTURES/pr-30"
+printf '[git]\n\tassistantMayMergeInto = main\n' > "$GH_FIXTURES/cfg-other_allows"
+printf '[git]\n\tassistantMayMergeInto = develop\n' > "$GH_FIXTURES/cfg-other_devonly"
+printf '[git]\n\tprotected = main\n' > "$GH_FIXTURES/cfg-other_nokey"
+printf '[git\n\tassistantMayMergeInto = main\n' > "$GH_FIXTURES/cfg-other_broken"
+printf 'gh: server error (HTTP 500)\n' > "$GH_FIXTURES/cfgerr-other_err"
+git config -f trellis.config --add git.assistantMayMergeInto main
+reset
+tl_eq 'by -R into a repository whose config allows main' 'allow' "$(verdict 'gh pr merge 30 -R other/allows')"
+tl_has '  its config is read on the default branch' 'repos/other/allows/contents/trellis.config' "$(calls)"
+tl_eq 'by -R into a repository whose config allows only develop, though the session allows main' 'deny' "$(verdict 'gh pr merge 30 -R other/devonly')"
+tl_eq 'by the URL of its pull request' 'allow' "$(verdict 'gh pr merge https://github.com/other/allows/pull/30')"
+tl_eq 'by the URL, into one that allows only develop' 'deny' "$(verdict 'gh pr merge https://github.com/other/devonly/pull/30')"
+tl_eq 'into a repository with no trellis.config' 'deny' "$(verdict 'gh pr merge 30 -R other/none')"
+tl_eq 'into one whose config does not parse' 'deny' "$(verdict 'gh pr merge 30 -R other/broken')"
+tl_eq 'into one whose config does not write the key (the default is not read)' 'deny' "$(verdict 'gh pr merge 30 -R other/nokey')"
+tl_eq 'into one whose config cannot be read' 'deny' "$(verdict 'gh pr merge 30 -R other/err')"
+tl_has '  and the deny says so' 'could not be read' "$(rawout 'gh pr merge 30 -R other/err')"
+tl_has '  and one with none says that' 'has no trellis.config' "$(rawout 'gh pr merge 30 -R other/none')"
+tl_has '  and the deny names the repository whose config judged' 'other/devonly' "$(rawout 'gh pr merge 30 -R other/devonly')"
+git config -f trellis.config --unset-all git.assistantMayMergeInto
+git config -f trellis.config --add git.assistantMayMergeInto develop
+reset
+tl_eq 'by -R into a repository that allows main, though the session allows only develop' 'allow' "$(verdict 'gh pr merge 30 -R other/allows')"
+reset
+tl_eq 'by -R naming the origin: the local config' 'deny' "$(verdict 'gh pr merge 30 -R Acme/Thing')"
+tl_lacks '  asks for no config' 'contents/trellis.config' "$(calls)"
+reset
+tl_eq 'with none: the local config' 'allow' "$(verdict 'gh pr merge 12')"
+tl_lacks '  asks for no config' 'contents/trellis.config' "$(calls)"
+set_origin
+tl_eq 'by -R with no origin in the session: the config of that repository' 'deny' "$(verdict 'gh pr merge 12 -R other/none')"
+tl_eq '  one that allows it' 'allow' "$(verdict 'gh pr merge 30 -R other/allows')"
+git remote add upstream https://github.com/other/allows.git
+set_origin https://github.com/acme/thing.git
+tl_eq 'by a remote other than origin: the config of that repository' 'allow' "$(verdict 'gh pr merge 30')"
+git remote remove upstream
+cp "$TL_TMP/config.keep" trellis.config
 
 printf '\nfailures are named\n'
 out="$(rawout 'gh pr merge 99')"
