@@ -116,6 +116,7 @@ git config -f trellis.config autonomy.level balanced && git add -A && git commit
 git config -f trellis.config autonomy.level autonomous && git add -A
 tl_eq 'a raise from a written level is refused' '1' "$(judge)"
 tl_has 'naming them' 'raises autonomy.level from balanced to autonomous' "$(cat "$OUT")"
+tl_has '  and that a stop that asks is sent back' 'and a stop that asks is sent back' "$(cat "$OUT")"
 git reset -q --hard HEAD~1
 git config -f trellis.config --add hygiene.keepRef 'CLAUDE.md: #4 | reason' && git add -A
 tl_eq 'a grown allowlist is refused' '1' "$(judge)"

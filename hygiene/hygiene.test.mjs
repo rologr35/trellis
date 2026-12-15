@@ -167,6 +167,7 @@ test('settings that lost a hook of the copy, or its deny, fail', () => {
   for (const [lost, needle] of [
     ['guard-git.sh', 'hooks.PreToolUse lacks bash "$CLAUDE_PROJECT_DIR"/.trellis/hooks/guard-git.sh'],
     ['waiting.sh', 'hooks.Notification lacks bash "$CLAUDE_PROJECT_DIR"/.trellis/hooks/waiting.sh'],
+    ['keep-going.sh', 'hooks.Stop lacks bash "$CLAUDE_PROJECT_DIR"/.trellis/hooks/keep-going.sh'],
     ['setup --quiet', 'hooks.SessionStart lacks'],
     ['Edit(/.trellis/**)', 'permissions.deny lacks Edit(/.trellis/**)'],
   ]) {

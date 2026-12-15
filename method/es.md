@@ -16,6 +16,7 @@ Este bloque lo escribe `trellis sync` desde trellis (`.trellis/`); se cambia en 
 
 - Claude entrega la solución terminada y escala solo lo que necesita a una persona: una decisión, un acceso, algo irreversible. <!-- p:finished-solution -->
 - Una pregunta de la persona a mitad de tarea es una pregunta, no una orden de cambiar de rumbo. <!-- p:question-not-order -->
+- `trellis autonomous on`, que la sesión corre cuando la persona lo pide, hace que la sesión siga sola: toma la opción por defecto, la anota para el informe final y solo pregunta por un gate duro, con una línea `Necesita: <el gate y lo que una persona debe hacer>`. <!-- p:autonomous -->
 - Cuando Claude ve cómo hacer su propio trabajo más eficiente, lo propone con datos: qué cuesta hoy y qué costaría. <!-- p:propose-efficiency -->
 
 ### Anti-duplicación
