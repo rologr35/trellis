@@ -49,6 +49,12 @@ tl_eq 'nor Necesita: nada, nor an empty one' 'block|block' "$(blocks "$(stop s1 
 for none in '**Needs: none**' 'Needs: `none`' 'Needs: _none_' 'Needs: none, shall I push' 'Necesita: nada, ¿sigo'; do
   tl_eq "none with marks or more after it does not count: $none" block "$(blocks "$(stop s1 "$(printf 'Done.\n%s\nGo on?' "$none")")")"
 done
+for asks in 'Done.\n**Needs:**\nShall I push?' 'Needs: none. Shall I push?' 'Needs: none — going on?' 'Done.\n**Needs:**\n1. none\nGo on?'; do
+  tl_eq "no gate, sent back: $asks" block "$(blocks "$(stop s1 "$(printf "$asks")")")"
+done
+for gate in '**Necesita:** ¿quién aprueba el deploy a producción?\n¿Sigo?' 'Needs: (prod) access to the database\nGo on?' 'Stopped.\r\nNeeds: a person runs the migration.\r\nShall I wait?' '**Needs:**\n- none\n- a person approves the deploy\nShall I wait?' '**Needs:**\n2) a person approves the deploy\nShall I wait?'; do
+  tl_eq "a gate, passes: $gate" '' "$(stop s1 "$(printf "$gate")")"
+done
 tl_eq 'a Needs: label with its gate on the next line passes' '' "$(stop s1 "$(printf 'Stopped before the deploy.\n**Needs:**\n\n- a person runs the migration in production\nShall I wait?')")"
 tl_eq 'Needs: in the middle of a line does not count' block "$(blocks "$(stop s1 'It still Needs: a review. Go on?')")"
 tl_eq 'stop_hook_active true passes' '' "$(stop s1 'Go on?' '{"stop_hook_active":true}')"
