@@ -1124,6 +1124,8 @@ tl_eq 'into one whose config does not parse' 'deny' "$(verdict 'gh pr merge 30 -
 tl_eq 'into one whose config does not write the key (the default is not read)' 'deny' "$(verdict 'gh pr merge 30 -R other/nokey')"
 tl_eq 'into one whose config cannot be read' 'deny' "$(verdict 'gh pr merge 30 -R other/err')"
 tl_has '  and the deny says so' 'could not be read' "$(rawout 'gh pr merge 30 -R other/err')"
+printf 'gh: server error (HTTP 502) request 4041\n' > "$GH_FIXTURES/cfgerr-other_err404"
+tl_has 'an error that only mentions 404 is not a missing config' 'could not be read as' "$(rawout 'gh pr merge 30 -R other/err404')"
 tl_has '  and one with none says that' 'has no trellis.config' "$(rawout 'gh pr merge 30 -R other/none')"
 tl_has '  and the deny names the repository whose config judged' 'other/devonly' "$(rawout 'gh pr merge 30 -R other/devonly')"
 git config -f trellis.config --unset-all git.assistantMayMergeInto
