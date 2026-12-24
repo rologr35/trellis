@@ -30,8 +30,8 @@
 # warn: hooks.hygiene = off, with the count of findings of `trellis hygiene` (none: set it back to
 # staged; hygiene that does not finish: run it); with it on, findings of `trellis hygiene`, with their
 # count per check (what CI and the pre-commit refuse; hygiene.skip adopts one check at a time), or a
-# run that does not finish; a hook of git.hooksPath whose code, comments aside, does not read command.preCommit, hooks.hygiene or git.protected while the config writes it, or a
-# pre-commit that reads the first two from the working tree and not from the staged config;
+# run that does not finish; a hook of git.hooksPath whose code, comments aside, does not read
+# command.preCommit, hooks.hygiene or git.protected while the config writes it, or a pre-commit that reads the first two from the working tree and not from the staged config;
 # a rung with pr = true that no file under .github/workflows/ runs (it holds the command's
 # run text, or its ci text when set: a plain substring search, so a folded `run: >-`, a comment or
 # a commented-out step is misjudged, and `npm test` is found inside `pnpm test`; a hint, not a
