@@ -102,7 +102,7 @@ hygiene.mustNotLoad|multi|
 hygiene.namedExt|multi|
 hygiene.frozen|multi|
 # <check> | <reason>: a check of trellis hygiene whose findings stay out of the verdict, printed with
-# their count; settings, copy and config are never skipped. A new one is a setback of trellis ratchet.
+# their count; root, settings, copy and config are never skipped. A new one is a setback of trellis ratchet.
 hygiene.skip|multi|
 
 ratchets.suppression|multi|eslint-disable

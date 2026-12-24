@@ -29,8 +29,9 @@
 //     are the ones `trellis sync` writes from skills/ and agents/.
 //
 // Every finding belongs to one check (CHECKS). [hygiene] skip = <check> | <reason> leaves the findings
-// of that check out of the verdict, so a project adopts hygiene one check at a time; settings, copy
-// and config guard the harness and are never skipped. Prints one line per finding judged, one per
+// of that check out of the verdict, so a project adopts hygiene one check at a time; root (the root
+// CLAUDE.md is there), settings, copy and config (what trellis.config itself says wrong) guard the
+// harness and are never skipped. Prints one line per finding judged, one per
 // check skipped with the count it left out, the count per check judged, and the summary last
 // (`hygiene: N finding(s)` or `hygiene: ok`); exits 1 when a judged finding is left. Node only, no
 // dependencies.
@@ -101,10 +102,10 @@ export const TRACKER_REF = /(?<![\w&/])#\d+\b/gu;
 const NAMED_EXT = {flutter: ['dart'], dart: ['dart'], node: ['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs']};
 
 /** The checks a finding belongs to, in the order they run. */
-export const CHECKS = ['narrative', 'refs', 'rules', 'sizes', 'frozen', 'packages', 'blocks', 'settings', 'copy', 'config'];
+export const CHECKS = ['root', 'narrative', 'refs', 'rules', 'sizes', 'frozen', 'packages', 'blocks', 'settings', 'copy', 'config'];
 
 /** The checks [hygiene] skip cannot name: they guard the harness itself. */
-export const UNSKIPPABLE = ['settings', 'copy', 'config'];
+export const UNSKIPPABLE = ['root', 'settings', 'copy', 'config'];
 
 /** `<left>: <right> | <reason>` entries of an allowlist, as a set of `<left>: <right>`. */
 const allowlist = values => new Set(values.map(v => v.split('|')[0].trim()));
@@ -121,7 +122,7 @@ export function hygiene(root, {staged = false} = {}) {
   const skills = tree.files.filter(f => /^\.claude\/skills\/[^/]+\/SKILL\.md$/.test(f));
   const docs = tree.files.filter(f => /^docs\/.*\.md$/.test(f));
   const rootFile = tree.has('CLAUDE.md') ? ['CLAUDE.md'] : [];
-  if (rootFile.length === 0) fail('blocks', 'CLAUDE.md', 'is not there, and the method is always loaded from it: write it from the template CLAUDE.root.md');
+  if (rootFile.length === 0) fail('root', 'CLAUDE.md', 'is not there, and the method is always loaded from it: write it from the template CLAUDE.root.md');
   const testing = tree.has('TESTING.md') ? ['TESTING.md'] : [];
   const instructions = [...rootFile, ...nested, ...rules, ...agents, ...skills, ...testing];
 
@@ -143,13 +144,13 @@ export function hygiene(root, {staged = false} = {}) {
   const kind = config.get('workspace.kind');
   const extensions = config.all('hygiene.namedExt').length ? config.all('hygiene.namedExt') : NAMED_EXT[kind] ?? [];
   for (const value of config.all('workspace.manifest')) {
-    if (/[/*?[\]{}]/u.test(value)) fail('packages', 'trellis.config', `[workspace] manifest: ${value} is not the name of a file, so it finds no package`);
+    if (/[/*?[\]{}]/u.test(value)) fail('config', 'trellis.config', `[workspace] manifest: ${value} is not the name of a file, so it finds no package`);
   }
   let packages = [];
   try {
     packages = packagesOf(tree, config);
   } catch (error) {
-    fail('packages', 'trellis.config', `[workspace] notPackage: ${error.message}`);
+    fail('config', 'trellis.config', `[workspace] notPackage: ${error.message}`);
   }
   const namedElsewhere = allowlist(config.all('hygiene.namedElsewhere'));
   const globsOf = new Map();
@@ -184,11 +185,11 @@ export function hygiene(root, {staged = false} = {}) {
     const [rule, file] = pair.split(': ');
     const rulePath = `.claude/rules/${rule}`;
     if (!tree.has(rulePath)) {
-      fail('rules', 'trellis.config', `[hygiene] mustNotLoad names the rule ${rule}, which does not exist`);
+      fail('config', 'trellis.config', `[hygiene] mustNotLoad names the rule ${rule}, which does not exist`);
       continue;
     }
     if (!tree.has(file)) {
-      fail('rules', 'trellis.config', `[hygiene] mustNotLoad names ${file}, which must exist for the check to mean something`);
+      fail('config', 'trellis.config', `[hygiene] mustNotLoad names ${file}, which must exist for the check to mean something`);
       continue;
     }
     if ((globsOf.get(rulePath) ?? []).some(re => re.test(file))) fail('rules', rulePath, `loads ${file}, which it must not: ${reason}`);

@@ -568,10 +568,22 @@ test('hygiene.skip refuses an unknown check, one that guards the harness, and on
     ['settings | why', '[hygiene] skip names settings, which guards the harness'],
     ['copy | why', '[hygiene] skip names copy, which guards the harness'],
     ['config | why', '[hygiene] skip names config, which guards the harness'],
+    ['root | why', '[hygiene] skip names root, which guards the harness'],
     ['frozen', '[hygiene] skip = frozen has no reason'],
   ]) {
     const p = project();
     p.git('config', '-f', 'trellis.config', '--add', 'hygiene.skip', value);
     fails(p, `trellis.config: ${needle}`);
   }
+});
+
+test('a skipped check hides neither a missing root nor what trellis.config says wrong', () => {
+  const p = project();
+  p.git('config', '-f', 'trellis.config', '--add', 'hygiene.skip', 'packages | adopting');
+  p.git('config', '-f', 'trellis.config', '--add', 'hygiene.skip', 'blocks | adopting');
+  p.git('config', '-f', 'trellis.config', '--add', 'workspace.manifest', 'pkg/*.json');
+  fails(p, 'trellis.config: [workspace] manifest: pkg/*.json is not the name of a file');
+  p.git('config', '-f', 'trellis.config', '--unset-all', 'workspace.manifest');
+  rmSync(path.join(p.root, 'CLAUDE.md'));
+  fails(p, 'CLAUDE.md: is not there');
 });

@@ -29,8 +29,8 @@
 # any account of gh has a problem, not only the active one, and offline).
 # warn: hooks.hygiene = off, with the count of findings of `trellis hygiene` (none: set it back to
 # staged; hygiene that does not finish: run it); with it on, findings of `trellis hygiene`, with their
-# count per check (what CI and the pre-commit refuse; hygiene.skip adopts one check at a time); a hook of git.hooksPath whose code, comments aside,
-# does not read command.preCommit, hooks.hygiene or git.protected while the config writes it, or a
+# count per check (what CI and the pre-commit refuse; hygiene.skip adopts one check at a time), or a
+# run that does not finish; a hook of git.hooksPath whose code, comments aside, does not read command.preCommit, hooks.hygiene or git.protected while the config writes it, or a
 # pre-commit that reads the first two from the working tree and not from the staged config;
 # a rung with pr = true that no file under .github/workflows/ runs (it holds the command's
 # run text, or its ci text when set: a plain substring search, so a folded `run: >-`, a comment or
@@ -327,8 +327,9 @@ if [ "$(tc_get hooks.hygiene)" = off ]; then
   esac
 else
   case "$findings" in
-    none|0|'') ;;
-    *) warn "trellis hygiene has $findings finding(s) ($by_check): consumer-check.yml refuses a pull request while they stand, and the pre-commit of templates/githooks/ an instruction commit (all but the total of the rules); fix them, or list a check in hygiene.skip with its reason" ;;
+    none|0) ;;
+    '') warn 'trellis hygiene did not finish here, and the consumer CI fails on it: run it' ;;
+    *) warn "trellis hygiene has $findings finding(s) ($by_check): the consumer CI refuses a pull request while they stand, and the pre-commit of templates/githooks/ an instruction commit (all but the total of the rules); fix them, or list a check in hygiene.skip with its reason" ;;
   esac
 fi
 

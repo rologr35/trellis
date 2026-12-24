@@ -97,7 +97,7 @@ tl_lacks '  and staged is not' 'hooks.hygiene' "$(out)"
 hygiene_out="$(node "$TRELLIS_ROOT/hygiene/hygiene.mjs")"
 count="$(printf '%s\n' "$hygiene_out" | sed -n 's/^hygiene: \([0-9]*\) finding(s)$/\1/p')"
 by_check="$(printf '%s\n' "$hygiene_out" | sed -n 's/^hygiene: by check: //p')"
-tl_has 'with it on, the findings of hygiene are a warning with their count per check' "warn  trellis hygiene has $count finding(s) ($by_check): consumer-check.yml refuses a pull request" "$(out)"
+tl_has 'with it on, the findings of hygiene are a warning with their count per check' "warn  trellis hygiene has $count finding(s) ($by_check): the consumer CI refuses a pull request" "$(out)"
 tl_has '  that names the way to adopt one check at a time' 'list a check in hygiene.skip with its reason' "$(out)"
 cd "$TL_TMP/clean" || exit 1
 git config -f trellis.config --unset hooks.hygiene
