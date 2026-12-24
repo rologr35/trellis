@@ -28,7 +28,8 @@
 # a [toolchain] envFile missing; with tracker.kind = github, a `gh auth status` that fails (it fails when
 # any account of gh has a problem, not only the active one, and offline).
 # warn: hooks.hygiene = off, with the count of findings of `trellis hygiene` (none: set it back to
-# staged; hygiene that does not finish: run it); a hook of git.hooksPath whose code, comments aside,
+# staged; hygiene that does not finish: run it); with it on, findings of `trellis hygiene`, with their
+# count per check (what CI and the pre-commit refuse; hygiene.skip adopts one check at a time); a hook of git.hooksPath whose code, comments aside,
 # does not read command.preCommit, hooks.hygiene or git.protected while the config writes it, or a
 # pre-commit that reads the first two from the working tree and not from the staged config;
 # a rung with pr = true that no file under .github/workflows/ runs (it holds the command's
@@ -308,18 +309,27 @@ release_branch="$(tc_get git.releaseBranch)"
 if tc_written git.protected | grep -qvxF -e "$integration_branch" -e "$release_branch" -e ''; then
   stale_hook pre-push git.protected
 fi
+# One run of trellis hygiene: with hooks.hygiene = off, what turning it back on would demand; with it on,
+# what consumer-check.yml and the pre-commit of templates/githooks/ refuse while it stands.
+if command -v node >/dev/null 2>&1; then
+  hygiene_out="$(cd "$top" && node "$TRELLIS_ROOT/hygiene/hygiene.mjs" 2>/dev/null)"
+  findings="$(printf '%s\n' "$hygiene_out" | sed -n -e 's/^hygiene: ok$/0/p' -e 's/^hygiene: \([0-9][0-9]*\) finding(s)$/\1/p')"
+  by_check="$(printf '%s\n' "$hygiene_out" | sed -n 's/^hygiene: by check: //p')"
+else
+  findings=none
+fi
 if [ "$(tc_get hooks.hygiene)" = off ]; then
-  if ! command -v node >/dev/null 2>&1; then
-    warn 'hooks.hygiene = off: the pre-commit leaves out trellis hygiene (node not found to count its findings)'
-  else
-    findings="$(cd "$top" && node "$TRELLIS_ROOT/hygiene/hygiene.mjs" 2>/dev/null |
-      sed -n -e 's/^hygiene: ok$/0/p' -e 's/^hygiene: \([0-9][0-9]*\) finding(s)$/\1/p')"
-    case "$findings" in
-      0) warn 'hooks.hygiene = off: trellis hygiene has no findings: set it back to staged' ;;
-      '') warn 'hooks.hygiene = off: the pre-commit leaves out trellis hygiene, which did not finish here: run it' ;;
-      *) warn "hooks.hygiene = off: the pre-commit leaves out trellis hygiene, which has $findings finding(s); back to staged when they are fixed" ;;
-    esac
-  fi
+  case "$findings" in
+    none) warn 'hooks.hygiene = off: the pre-commit leaves out trellis hygiene (node not found to count its findings)' ;;
+    0) warn 'hooks.hygiene = off: trellis hygiene has no findings: set it back to staged' ;;
+    '') warn 'hooks.hygiene = off: the pre-commit leaves out trellis hygiene, which did not finish here: run it' ;;
+    *) warn "hooks.hygiene = off: the pre-commit leaves out trellis hygiene, which has $findings finding(s) ($by_check); back to staged when they are fixed" ;;
+  esac
+else
+  case "$findings" in
+    none|0|'') ;;
+    *) warn "trellis hygiene has $findings finding(s) ($by_check): consumer-check.yml refuses a pull request while they stand, and the pre-commit of templates/githooks/ an instruction commit (all but the total of the rules); fix them, or list a check in hygiene.skip with its reason" ;;
+  esac
 fi
 
 if command -v node >/dev/null 2>&1; then

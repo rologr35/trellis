@@ -253,13 +253,15 @@ if (configWas !== null) {
   if (out.length > 0) {
     add(`trellis.config: workspace.notPackage adds ${out.join(', ')}`, 'a folder it matches is not asked for its CLAUDE.md', 'write the CLAUDE.md of the package');
   }
-  // By its value: one changed for another is as many entries.
-  for (const [key, cost, alternative] of [
+  // By its value: one changed for another is as many entries. A skip by its check, its reason aside.
+  const whole = v => v;
+  for (const [key, cost, alternative, valueOf = whole] of [
     ['tracker.search', 'a command it matches counts as a search of the backlog before an issue is created', 'search with gh issue list --search, or narrow the expression'],
     ['copy.without', 'what it names is neither written nor verified', 'keep the one of trellis'],
+    ['hygiene.skip', 'trellis hygiene stops judging that check', 'fix its findings so the check passes as it is', v => v.split('|')[0].trim()],
   ]) {
-    const was = new Set(oldConfig.all(key));
-    const more = newConfig.all(key).filter(v => v && !was.has(v));
+    const was = new Set(oldConfig.all(key).map(valueOf));
+    const more = [...new Set(newConfig.all(key).map(valueOf))].filter(v => v && !was.has(v));
     if (more.length > 0) {
       add(`trellis.config: ${key} adds ${more.join(', ')}`, cost, alternative);
     }

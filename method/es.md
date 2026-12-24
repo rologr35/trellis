@@ -11,6 +11,7 @@ Este bloque lo escribe `trellis sync` desde trellis (`.trellis/`); se cambia en 
 - La pregunta del trinquete: ¿este cambio afloja algo que hoy se impide? Si sí, se dice antes de hacerlo (ver Trinquetes). <!-- p:ratchet-question -->
 - Antes de dar algo por hecho corren el typecheck y el lint reales del proyecto (`trellis check`), no una lectura del diff. <!-- p:real-check -->
 - El informe es honesto: lo que falló se dice con su salida, lo que no se hizo se dice, lo verificado se afirma sin rodeos. <!-- p:honest-report -->
+- Afirmar que algo ya cubre una necesidad (una clave, una herramienta, una comprobación) se juzga corriéndolo una vez en el proyecto, no comparando sus claves ni su documentación. <!-- p:run-to-cover -->
 
 ### Entregar
 
