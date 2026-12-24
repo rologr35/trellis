@@ -16,6 +16,7 @@ A harness for Claude Code that a project commits as a copy: the working method, 
 - The ratchet question: does this change loosen something that is prevented today? If so, it is said before doing it (see Ratchets).
 - Before calling something done, the project's real typecheck and lint run (`trellis check`), not a reading of the diff.
 - The report is honest: what failed is said with its output, what was not done is said, what was verified is stated plainly.
+- A claim that something already covers a need (a key, a tool, a check) is judged by running it once on the project, not by matching its keys or its docs.
 
 ### Delivering
 

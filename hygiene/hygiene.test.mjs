@@ -535,3 +535,55 @@ test('--staged judges the index, not the working tree', () => {
   p.git('add', 'app/CLAUDE.md');
   fails(p, 'app/CLAUDE.md: line 3 narrates history', '--staged');
 });
+
+test('a finding counts under its check, and the summary stays the last line', () => {
+  const p = project();
+  p.write('app/CLAUDE.md', '# App\n\nIt used to be slow. See #12.\n');
+  const r = p.hygiene();
+  assert.equal(r.status, 1, r.stdout);
+  const lines = r.stdout.trim().split('\n');
+  assert.equal(lines.at(-1), 'hygiene: 2 finding(s)');
+  assert.equal(lines.at(-2), 'hygiene: by check: narrative 1, refs 1');
+});
+
+test('hygiene.skip leaves one check out of the verdict and says so with its count', () => {
+  const p = project();
+  p.write('app/CLAUDE.md', '# App\n\nIt used to be slow. See #12.\n');
+  p.git('config', '-f', 'trellis.config', '--add', 'hygiene.skip', 'refs | the tracker references go when the docs are rewritten');
+  const r = p.hygiene();
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stdout, /^ {2}skip {2}refs: 1 finding\(s\) left out \(the tracker references go when the docs are rewritten\)$/mu);
+  assert.doesNotMatch(r.stdout, /FAIL .*cites #12/u);
+  assert.match(r.stdout, /^hygiene: by check: narrative 1\nhygiene: 1 finding\(s\)$/mu);
+  p.git('config', '-f', 'trellis.config', '--add', 'hygiene.skip', 'narrative | one at a time');
+  const both = p.hygiene();
+  assert.equal(both.status, 0, both.stdout);
+  assert.equal(both.stdout.trim().split('\n').at(-1), 'hygiene: ok');
+  assert.match(both.stdout, /^ {2}skip {2}narrative: 1 finding\(s\) left out \(one at a time\)$/mu);
+});
+
+test('hygiene.skip refuses an unknown check, one that guards the harness, and one with no reason', () => {
+  for (const [value, needle] of [
+    ['nope | why', '[hygiene] skip names nope, which is none of'],
+    ['settings | why', '[hygiene] skip names settings, which guards the harness'],
+    ['copy | why', '[hygiene] skip names copy, which guards the harness'],
+    ['config | why', '[hygiene] skip names config, which guards the harness'],
+    ['root | why', '[hygiene] skip names root, which guards the harness'],
+    ['frozen', '[hygiene] skip = frozen has no reason'],
+  ]) {
+    const p = project();
+    p.git('config', '-f', 'trellis.config', '--add', 'hygiene.skip', value);
+    fails(p, `trellis.config: ${needle}`);
+  }
+});
+
+test('a skipped check hides neither a missing root nor what trellis.config says wrong', () => {
+  const p = project();
+  p.git('config', '-f', 'trellis.config', '--add', 'hygiene.skip', 'packages | adopting');
+  p.git('config', '-f', 'trellis.config', '--add', 'hygiene.skip', 'blocks | adopting');
+  p.git('config', '-f', 'trellis.config', '--add', 'workspace.manifest', 'pkg/*.json');
+  fails(p, 'trellis.config: [workspace] manifest: pkg/*.json is not the name of a file');
+  p.git('config', '-f', 'trellis.config', '--unset-all', 'workspace.manifest');
+  rmSync(path.join(p.root, 'CLAUDE.md'));
+  fails(p, 'CLAUDE.md: is not there');
+});

@@ -88,7 +88,8 @@ gate.*.paths|multi|
 gate.*.reason|single|
 
 # staged: the pre-commit runs `trellis hygiene --staged` when an instruction is staged; off leaves it out,
-# a setback of `trellis ratchet` that `trellis doctor` warns about while it lasts.
+# a setback of `trellis ratchet` that `trellis doctor` warns about while it lasts. To adopt hygiene one
+# check at a time, hygiene.skip leaves out a check instead of the whole of it.
 hooks.hygiene|enum:staged,off|staged
 
 hygiene.rootLimit|single|24576
@@ -100,6 +101,9 @@ hygiene.namedElsewhere|multi|
 hygiene.mustNotLoad|multi|
 hygiene.namedExt|multi|
 hygiene.frozen|multi|
+# <check> | <reason>: a check of trellis hygiene whose findings stay out of the verdict, printed with
+# their count; root, settings, copy and config are never skipped. A new one is a setback of trellis ratchet.
+hygiene.skip|multi|
 
 ratchets.suppression|multi|eslint-disable
 ratchets.suppression|multi|@ts-ignore

@@ -28,7 +28,13 @@
 //   - in the repository of trellis, which runs from its own tree, its skills and agents under .claude/
 //     are the ones `trellis sync` writes from skills/ and agents/.
 //
-// Prints one line per finding and exits 1 when there is any. Node only, no dependencies.
+// Every finding belongs to one check (CHECKS). [hygiene] skip = <check> | <reason> leaves the findings
+// of that check out of the verdict, so a project adopts hygiene one check at a time; root (the root
+// CLAUDE.md is there), settings, copy and config (what trellis.config itself says wrong) guard the
+// harness and are never skipped. Prints one line per finding judged, one per
+// check skipped with the count it left out, the count per check judged, and the summary last
+// (`hygiene: N finding(s)` or `hygiene: ok`); exits 1 when a judged finding is left. Node only, no
+// dependencies.
 
 import {execFileSync} from 'node:child_process';
 import path from 'node:path';
@@ -95,6 +101,12 @@ export const TRACKER_REF = /(?<![\w&/])#\d+\b/gu;
 /** The extensions a rule names files by, per workspace.kind. */
 const NAMED_EXT = {flutter: ['dart'], dart: ['dart'], node: ['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs']};
 
+/** The checks a finding belongs to, in the order they run. */
+export const CHECKS = ['root', 'narrative', 'refs', 'rules', 'sizes', 'frozen', 'packages', 'blocks', 'settings', 'copy', 'config'];
+
+/** The checks [hygiene] skip cannot name: they guard the harness itself. */
+export const UNSKIPPABLE = ['root', 'settings', 'copy', 'config'];
+
 /** `<left>: <right> | <reason>` entries of an allowlist, as a set of `<left>: <right>`. */
 const allowlist = values => new Set(values.map(v => v.split('|')[0].trim()));
 
@@ -103,14 +115,14 @@ export function hygiene(root, {staged = false} = {}) {
   const tree = ownTree(whole);
   const config = staged ? stagedConfig(tree) : loadConfig({cwd: root});
 
-  const findings = [];
-  const fail = (file, message) => findings.push(`${file}: ${message}`);
+  const all = [];
+  const fail = (check, file, message) => all.push({check, text: `${file}: ${message}`});
   const {nested, rules} = instructionIndex(tree);
   const agents = tree.files.filter(f => /^\.claude\/agents\/[^/]+\.md$/.test(f));
   const skills = tree.files.filter(f => /^\.claude\/skills\/[^/]+\/SKILL\.md$/.test(f));
   const docs = tree.files.filter(f => /^docs\/.*\.md$/.test(f));
   const rootFile = tree.has('CLAUDE.md') ? ['CLAUDE.md'] : [];
-  if (rootFile.length === 0) fail('CLAUDE.md', 'is not there, and the method is always loaded from it: write it from the template CLAUDE.root.md');
+  if (rootFile.length === 0) fail('root', 'CLAUDE.md', 'is not there, and the method is always loaded from it: write it from the template CLAUDE.root.md');
   const testing = tree.has('TESTING.md') ? ['TESTING.md'] : [];
   const instructions = [...rootFile, ...nested, ...rules, ...agents, ...skills, ...testing];
 
@@ -121,24 +133,24 @@ export function hygiene(root, {staged = false} = {}) {
     const text = tree.read(file);
     text.split('\n').forEach((line, i) => {
       for (const phrase of narrative) {
-        if (phrase.test(line)) fail(file, `line ${i + 1} narrates history (${phrase.source}): rewrite the paragraph to its current state; the history stays in the commit`);
+        if (phrase.test(line)) fail('narrative', file, `line ${i + 1} narrates history (${phrase.source}): rewrite the paragraph to its current state; the history stays in the commit`);
       }
     });
     const refs = [...text.matchAll(TRACKER_REF)].map(m => m[0]).filter(ref => !keepRef.has(`${file}: ${ref}`));
-    if (refs.length) fail(file, `cites ${[...new Set(refs)].join(', ')}: name the concept, not the issue (or list it in [hygiene] keepRef with its reason)`);
+    if (refs.length) fail('refs', file, `cites ${[...new Set(refs)].join(', ')}: name the concept, not the issue (or list it in [hygiene] keepRef with its reason)`);
   }
 
   // Rules load where they speak.
   const kind = config.get('workspace.kind');
   const extensions = config.all('hygiene.namedExt').length ? config.all('hygiene.namedExt') : NAMED_EXT[kind] ?? [];
   for (const value of config.all('workspace.manifest')) {
-    if (/[/*?[\]{}]/u.test(value)) fail('trellis.config', `[workspace] manifest: ${value} is not the name of a file, so it finds no package`);
+    if (/[/*?[\]{}]/u.test(value)) fail('config', 'trellis.config', `[workspace] manifest: ${value} is not the name of a file, so it finds no package`);
   }
   let packages = [];
   try {
     packages = packagesOf(tree, config);
   } catch (error) {
-    fail('trellis.config', `[workspace] notPackage: ${error.message}`);
+    fail('config', 'trellis.config', `[workspace] notPackage: ${error.message}`);
   }
   const namedElsewhere = allowlist(config.all('hygiene.namedElsewhere'));
   const globsOf = new Map();
@@ -149,9 +161,9 @@ export function hygiene(root, {staged = false} = {}) {
       try {
         const re = globToRegExp(glob);
         globs.push(re);
-        if (!tree.files.some(f => re.test(f))) fail(rule, `the glob ${glob} matches no file, so the rule never loads through it`);
+        if (!tree.files.some(f => re.test(f))) fail('rules', rule, `the glob ${glob} matches no file, so the rule never loads through it`);
       } catch (error) {
-        fail(rule, error.message);
+        fail('rules', rule, error.message);
       }
     }
     globsOf.set(rule, globs);
@@ -165,7 +177,7 @@ export function hygiene(root, {staged = false} = {}) {
     const name = path.posix.basename(rule);
     for (const file of named) {
       if (namedElsewhere.has(`${name}: ${file}`)) continue;
-      if (!globs.some(re => re.test(file))) fail(rule, `names ${file}, which does not load it: add a glob, name the symbol instead, or list it in [hygiene] namedElsewhere`);
+      if (!globs.some(re => re.test(file))) fail('rules', rule, `names ${file}, which does not load it: add a glob, name the symbol instead, or list it in [hygiene] namedElsewhere`);
     }
   }
   for (const entry of config.all('hygiene.mustNotLoad')) {
@@ -173,42 +185,42 @@ export function hygiene(root, {staged = false} = {}) {
     const [rule, file] = pair.split(': ');
     const rulePath = `.claude/rules/${rule}`;
     if (!tree.has(rulePath)) {
-      fail('trellis.config', `[hygiene] mustNotLoad names the rule ${rule}, which does not exist`);
+      fail('config', 'trellis.config', `[hygiene] mustNotLoad names the rule ${rule}, which does not exist`);
       continue;
     }
     if (!tree.has(file)) {
-      fail('trellis.config', `[hygiene] mustNotLoad names ${file}, which must exist for the check to mean something`);
+      fail('config', 'trellis.config', `[hygiene] mustNotLoad names ${file}, which must exist for the check to mean something`);
       continue;
     }
-    if ((globsOf.get(rulePath) ?? []).some(re => re.test(file))) fail(rulePath, `loads ${file}, which it must not: ${reason}`);
+    if ((globsOf.get(rulePath) ?? []).some(re => re.test(file))) fail('rules', rulePath, `loads ${file}, which it must not: ${reason}`);
   }
 
   // Sizes.
   const limit = key => Number(config.get(`hygiene.${key}`));
-  const over = (file, max, advice) => {
+  const over = (check, file, max, advice) => {
     const size = tree.size(file);
-    if (size > max) fail(file, `${size} bytes, over its limit of ${max}: ${advice}`);
+    if (size > max) fail(check, file, `${size} bytes, over its limit of ${max}: ${advice}`);
   };
-  for (const file of rootFile) over(file, limit('rootLimit'), 'move a domain to a nested CLAUDE.md or a rule with paths:');
-  for (const file of [...nested, ...testing]) over(file, limit('nestedLimit'), 'move a section to a rule with paths:');
-  for (const file of rules) over(file, limit('ruleLimit'), 'split it by subdomain, each half with the globs of its own files');
-  for (const file of agents) over(file, AGENT_LIMIT_BYTES, 'a subagent does one check; what it needs is in the files it reads');
+  for (const file of rootFile) over('sizes', file, limit('rootLimit'), 'move a domain to a nested CLAUDE.md or a rule with paths:');
+  for (const file of [...nested, ...testing]) over('sizes', file, limit('nestedLimit'), 'move a section to a rule with paths:');
+  for (const file of rules) over('sizes', file, limit('ruleLimit'), 'split it by subdomain, each half with the globs of its own files');
+  for (const file of agents) over('sizes', file, AGENT_LIMIT_BYTES, 'a subagent does one check; what it needs is in the files it reads');
   if (!staged) {
     const total = rules.reduce((sum, rule) => sum + tree.size(rule), 0);
-    if (total > limit('rulesTotalLimit')) fail('.claude/rules', `the rules add up to ${total} bytes, over ${limit('rulesTotalLimit')}: rewrite what grew to its current state before adding`);
+    if (total > limit('rulesTotalLimit')) fail('sizes', '.claude/rules', `the rules add up to ${total} bytes, over ${limit('rulesTotalLimit')}: rewrite what grew to its current state before adding`);
   }
   const frozen = new Map(config.all('hygiene.frozen').map(v => v.trim().split(/\s+/)).map(([file, size]) => [file, Number(size)]));
   for (const file of [...skills, ...docs]) {
     if (!frozen.has(file)) {
-      fail(file, 'has no frozen size: trellis hygiene --freeze records it in [hygiene] frozen');
+      fail('frozen', file, 'has no frozen size: trellis hygiene --freeze records it in [hygiene] frozen');
       continue;
     }
-    over(file, Math.round(frozen.get(file) * FROZEN_SLACK), 'rewrite what grew to its current state');
+    over('frozen', file, Math.round(frozen.get(file) * FROZEN_SLACK), 'rewrite what grew to its current state');
   }
 
   // Packages, orientation and generated content.
   for (const pkg of packages) {
-    if (!tree.has(inPackage(pkg, 'CLAUDE.md'))) fail(pkg || '.', 'is a [workspace] package without its CLAUDE.md (the scaffold skill drafts one; notPackage takes out an example or a fixture, with its reason)');
+    if (!tree.has(inPackage(pkg, 'CLAUDE.md'))) fail('packages', pkg || '.', 'is a [workspace] package without its CLAUDE.md (the scaffold skill drafts one; notPackage takes out an example or a fixture, with its reason)');
   }
   const generated = generateBlocks(tree, config);
   for (const [file, ids] of Object.entries(BLOCK_FILES)) {
@@ -216,54 +228,71 @@ export function hygiene(root, {staged = false} = {}) {
     const present = blocksIn(tree.read(file));
     for (const id of ids) {
       if (!(id in present) || !(id in generated)) continue;
-      if (present[id] !== generated[id]) fail(file, `the block ${id} does not match its source: run trellis sync`);
+      if (present[id] !== generated[id]) fail('blocks', file, `the block ${id} does not match its source: run trellis sync`);
     }
     if (file === 'CLAUDE.md' && 'method' in generated && !('method' in present)) {
-      fail(file, 'has no <!-- trellis:method --> block: the method is always loaded from there');
+      fail('blocks', file, 'has no <!-- trellis:method --> block: the method is always loaded from there');
     }
     if (file === 'CLAUDE.md' && 'orientation' in present) {
       for (const listed of [...nested, ...rules]) {
-        if (!present.orientation.includes(`\`${listed}\``)) fail(file, `the orientation table does not list ${listed}: run trellis sync`);
+        if (!present.orientation.includes(`\`${listed}\``)) fail('blocks', file, `the orientation table does not list ${listed}: run trellis sync`);
       }
     }
   }
   const settingsText = tree.read('.claude/settings.json');
   const copy = hasCopy(whole);
   if (settingsText === null) {
-    if (copy) fail('.claude/settings.json', 'is not there, and it loads the hooks of the copy: run trellis sync');
+    if (copy) fail('settings', '.claude/settings.json', 'is not there, and it loads the hooks of the copy: run trellis sync');
   } else {
     let settings = null;
     try {
       settings = JSON.parse(settingsText);
     } catch {
-      fail('.claude/settings.json', 'does not parse as JSON');
+      fail('settings', '.claude/settings.json', 'does not parse as JSON');
     }
     if (settings) {
       const deny = settings.permissions?.deny ?? [];
       for (const entry of generatedDeny(config, {copy})) {
-        if (!deny.includes(entry)) fail('.claude/settings.json', `permissions.deny lacks ${entry}: run trellis sync`);
+        if (!deny.includes(entry)) fail('settings', '.claude/settings.json', `permissions.deny lacks ${entry}: run trellis sync`);
       }
       for (const {event, group} of copy ? missingHooks(settings) : []) {
-        fail('.claude/settings.json', `hooks.${event} lacks ${group.hooks[0].command}: run trellis sync`);
+        fail('settings', '.claude/settings.json', `hooks.${event} lacks ${group.hooks[0].command}: run trellis sync`);
       }
     }
   }
   if (tree.files.some(f => f.startsWith('.githooks/')) && tree.read(FIND_TRELLIS_COPY) !== findTrellisSource()) {
-    fail(FIND_TRELLIS_COPY, 'is not trellis\'s lib/find-trellis.sh: run trellis sync');
+    fail('copy', FIND_TRELLIS_COPY, 'is not trellis\'s lib/find-trellis.sh: run trellis sync');
   }
   if (isTrellis(tree)) {
     const {expected, leftOver} = generatedFiles(tree);
     const bytes = tree.bytes([...expected.keys()]);
     for (const [file, {source, bytes: theirs}] of expected) {
-      if (!bytes.get(file)) fail(file, `is not there: trellis sync writes it from ${source}`);
-      else if (!bytes.get(file).equals(theirs)) fail(file, `is not what sync writes from ${source}: run trellis sync`);
+      if (!bytes.get(file)) fail('copy', file, `is not there: trellis sync writes it from ${source}`);
+      else if (!bytes.get(file).equals(theirs)) fail('copy', file, `is not what sync writes from ${source}: run trellis sync`);
     }
-    for (const file of leftOver) fail(file, 'has no source in skills/ or agents/: run trellis sync');
+    for (const file of leftOver) fail('copy', file, 'has no source in skills/ or agents/: run trellis sync');
   }
   // The settings that load the copy's hooks need it there.
-  if (copy || (settingsText ?? '').includes(`${COPY_DIR}/`)) findings.push(...verifyCopy(whole));
+  if (copy || (settingsText ?? '').includes(`${COPY_DIR}/`)) {
+    for (const text of verifyCopy(whole)) all.push({check: 'copy', text});
+  }
 
-  return findings;
+  // What [hygiene] skip leaves out of the verdict, each with its reason.
+  const skip = new Map();
+  for (const value of config.all('hygiene.skip')) {
+    const [name, reason = ''] = value.split('|').map(s => s.trim());
+    if (!CHECKS.includes(name)) fail('config', 'trellis.config', `[hygiene] skip names ${name}, which is none of ${CHECKS.join(', ')}`);
+    else if (UNSKIPPABLE.includes(name)) fail('config', 'trellis.config', `[hygiene] skip names ${name}, which guards the harness and is never skipped`);
+    else if (!reason) fail('config', 'trellis.config', `[hygiene] skip = ${name} has no reason: write it as ${name} | <reason>`);
+    else skip.set(name, reason);
+  }
+  const judged = all.filter(f => !skip.has(f.check));
+  const count = list => CHECKS.map(check => [check, list.filter(f => f.check === check).length]).filter(([, n]) => n > 0);
+  return {
+    findings: judged.map(f => f.text),
+    byCheck: count(judged),
+    skipped: [...skip].map(([check, reason]) => ({check, reason, count: all.filter(f => f.check === check).length})),
+  };
 }
 
 /** Records the size of every frozen file in [hygiene] frozen; returns the lines that rose. */
@@ -302,8 +331,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log(`hygiene: froze ${files.length} file(s) in [hygiene] frozen`);
     for (const line of rose) console.log(`  rose ${line}`);
   }
-  const findings = hygiene(root, {staged: args.includes('--staged')});
+  const {findings, byCheck, skipped} = hygiene(root, {staged: args.includes('--staged')});
   for (const line of findings) console.log(`  FAIL  ${line}`);
-  console.log(findings.length ? `\nhygiene: ${findings.length} finding(s)` : 'hygiene: ok');
+  for (const {check, reason, count} of skipped) console.log(`  skip  ${check}: ${count} finding(s) left out (${reason})`);
+  if (findings.length) console.log(`\nhygiene: by check: ${byCheck.map(([check, n]) => `${check} ${n}`).join(', ')}`);
+  console.log(findings.length ? `hygiene: ${findings.length} finding(s)` : 'hygiene: ok');
   process.exit(findings.length ? 1 : 0);
 }

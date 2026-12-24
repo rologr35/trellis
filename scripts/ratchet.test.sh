@@ -337,6 +337,15 @@ for name in tracker.search copy.without; do
   tl_eq 'an empty one is none' '0' "$(to one two '')"
   from "$name"
 done
+from hygiene.skip
+tl_eq 'a first hygiene.skip is refused' '1' "$(to 'frozen | adopting')"
+tl_has '  naming the check' 'trellis.config: hygiene.skip adds frozen' "$(cat "$OUT")"
+from hygiene.skip 'frozen | adopting'
+tl_eq '  its reason changed passes' '0' "$(to 'frozen | the docs are frozen next')"
+tl_eq '  one check for another is refused' '1' "$(to 'refs | adopting')"
+tl_has '  naming the new one' 'hygiene.skip adds refs' "$(cat "$OUT")"
+tl_eq '  taken out passes' '0' "$(to)"
+from hygiene.skip
 
 printf '\nthe ratchets the project declares\n'
 git config -f trellis.config ratchet.dup.run 'jscpd --silent'
