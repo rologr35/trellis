@@ -37,8 +37,9 @@
 // dependencies.
 
 import {execFileSync} from 'node:child_process';
+import {realpathSync} from 'node:fs';
 import path from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 import {
   BLOCK_FILES,
   FIND_TRELLIS_COPY,
@@ -317,7 +318,9 @@ export function freeze(root) {
   return {files, rose};
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Physical paths on both sides: through a symlinked path the module URL is the physical file and
+// argv[1] the path it was called by, and a guard that compared those would run nothing and exit 0.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const unknown = args.filter(a => a !== '--staged' && a !== '--freeze');
   if (unknown.length) {

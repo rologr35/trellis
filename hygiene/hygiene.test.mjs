@@ -2,11 +2,12 @@
 // way /trellis:init leaves it (templates filled, `trellis sync` run, sizes frozen).
 
 import {execFileSync, spawnSync} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {after, test} from 'node:test';
 import assert from 'node:assert/strict';
+import {fileURLToPath} from 'node:url';
 import {TRELLIS_ROOT} from '../lib/config.mjs';
 
 const TRELLIS = path.join(TRELLIS_ROOT, 'bin', 'trellis');
@@ -110,6 +111,31 @@ const passes = (p, ...args) => {
   const r = p.hygiene(...args);
   assert.equal(r.status, 0, `expected a pass:\n${r.stdout}${r.stderr}`);
 };
+
+test('hygiene run through a symlinked path judges as through the physical one', () => {
+  const p = project();
+  const link = path.join(scratch, `link${++count}`);
+  symlinkSync(TRELLIS_ROOT, `${link}-trellis`);
+  symlinkSync(p.root, `${link}-project`);
+  const run = (script, cwd) => spawnSync('node', [script], {cwd, env, encoding: 'utf8'});
+  const physical = run(path.join(TRELLIS_ROOT, 'hygiene', 'hygiene.mjs'), p.root);
+  const linked = run(path.join(`${link}-trellis`, 'hygiene', 'hygiene.mjs'), `${link}-project`);
+  assert.match(physical.stdout, /^hygiene: (ok|\d+ finding\(s\))$/m);
+  assert.match(linked.stdout, /^hygiene: (ok|\d+ finding\(s\))$/m, `through the symlink it said: ${linked.stdout}${linked.stderr}`);
+  assert.equal(linked.status, physical.status);
+});
+
+test('an entry guard of a script compares physical paths', () => {
+  // The string is split so that this file does not name what it looks for.
+  const argv = ['process', 'argv[1]'].join('.');
+  const self = path.relative(TRELLIS_ROOT, fileURLToPath(import.meta.url));
+  const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '*.mjs'], {cwd: TRELLIS_ROOT, encoding: 'utf8'})
+    .split('\0').filter(f => f && f !== self && existsSync(path.join(TRELLIS_ROOT, f)));
+  const misses = files.flatMap(f => readFileSync(path.join(TRELLIS_ROOT, f), 'utf8').split('\n')
+    .map((line, i) => ({f, i, line})).filter(({line}) => line.includes(argv) && !line.includes('realpathSync')))
+    .map(({f, i, line}) => `${f}:${i + 1}: ${line.trim()}`);
+  assert.deepEqual(misses, [], 'a guard that compares the path it was called by runs nothing through a symlink: compare realpathSync of it');
+});
 
 test('the project /trellis:init leaves passes', () => {
   const p = project();
