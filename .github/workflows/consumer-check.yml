@@ -84,7 +84,7 @@ jobs:
         run: bash "$RUNNER_TEMP/trellis/scripts/secret-scan-ci.sh"
 
   # A pull request whose head is a protected branch is closed: with branches deleted on merge, its
-  # merge would delete that branch.
+  # merge would delete that branch. The default branch passes: the host does not delete it.
   protected-head:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -104,4 +104,5 @@ jobs:
           GH_ENTERPRISE_TOKEN: ${{ github.token }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           NUMBER: ${{ github.event.pull_request.number }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: bash "$RUNNER_TEMP/trellis/scripts/protected-head-ci.sh"
